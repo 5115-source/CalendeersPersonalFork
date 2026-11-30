@@ -126,11 +126,13 @@ export async function handleUpcomingAssignments(interaction) {
       return;
     }
 
-    const events = await getUpcomingEvents(url, { numberOfDays, course });
+    const events = await getUpcomingEvents(url, {
+      numberOfDays, course, assignmentsOnly: true
+    });
 
     if (events.length === 0) {
       await interaction.editReply(
-        `📅 No upcoming assignments or events found ` +
+        `📅 No upcoming assignments found ` +
         `within the next ${numberOfDays} days` +
         (course ? ` for "${safeText(course, 60)}"` : "") +
         `.`
