@@ -45,6 +45,11 @@ function canvasCalendar() {
     `DTSTART:${icsDate(Date.now() + 2 * 86400000)}`,
     "END:VEVENT",
     "BEGIN:VEVENT",
+    "UID:event-calendar-upcoming",
+    "SUMMARY:Class meeting [CSE 331 A]",
+    `DTSTART:${icsDate(Date.now() + 86400000)}`,
+    "END:VEVENT",
+    "BEGIN:VEVENT",
     "UID:event-assignment-late",
     "SUMMARY:Assignment: Late work [CSE 331 A]",
     `DTSTART:${icsDate(Date.now() - 2 * 86400000)}`,
@@ -190,6 +195,7 @@ describe("interaction routing and handlers", () => {
     expect(schedule.deferred.flags).to.equal(MessageFlags.Ephemeral);
     expect(schedule.response.content).to.include("Your Upcoming Canvas Events");
     expect(schedule.response.content).to.include("Future work");
+    expect(schedule.response.content).to.include("Class meeting");
     expect(schedule.response.allowedMentions).to.deep.equal({ parse: [] });
 
     const upcoming = interaction("command", "upcoming-assignments", {
@@ -198,6 +204,7 @@ describe("interaction routing and handlers", () => {
     await event.execute(upcoming);
     expect(upcoming.response.content).to.include("Next 7 Days, cse 331");
     expect(upcoming.response.content).to.include("Future work");
+    expect(upcoming.response.content).to.not.include("Class meeting");
     expect(upcoming.response.allowedMentions).to.deep.equal({ parse: [] });
   });
 
@@ -207,7 +214,7 @@ describe("interaction routing and handlers", () => {
       "number-of-days": 7, course: "OTHER"
     });
     await event.execute(upcoming);
-    expect(upcoming.response).to.equal("📅 No upcoming assignments or events found within the next 7 days for \"OTHER\".");
+    expect(upcoming.response).to.equal("📅 No upcoming assignments found within the next 7 days for \"OTHER\".");
 
     axios.get = async () => { throw new Error("offline"); };
     const schedule = interaction("command", "schedule");

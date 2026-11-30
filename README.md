@@ -12,7 +12,7 @@ This bot is currently under development, should be released by end of 2026. Stay
 - `/classes` privately shows all classes from your saved Register.UW schedule, with meeting days, times, locations, and the number of unique classes.
 - `/schedule` shows upcoming calendar events, including assignments.
 - `/disconnect` removes your linked calendars and saved class schedule.
-- `/upcoming-assignments` shows your upcoming assignments (events) for the amount of days specified when running the command
+- `/upcoming-assignments` shows only Canvas assignments and quizzes due within the specified number of days, optionally filtered by course. Class meetings and other calendar events are excluded; `/schedule` still shows all upcoming Canvas events.
 - `/missing [days]` privately lists Canvas assignments that are past due (in the last 14 days by default, up to 120) with a link and how late each one is. Canvas calendar feeds don't include submission status, so use the menu under the list to mark assignments you've already turned in as done and they won't show up again.
 
 ## Other commands

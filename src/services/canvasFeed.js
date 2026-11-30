@@ -111,15 +111,15 @@ function normalizeCourse(value) {
 export async function getUpcomingEvents(
     feedURL,
     { excludeAssignments = false,
+      assignmentsOnly = false,
       tomorrowOnly = false,
       numberOfDays = 14,
       now = new Date(),
       course = null,
     } = {}
 ) {
-        const calendar = await fetchMissingAssignmentsCalendar(feedURL);
+    const calendar = await fetchMissingAssignmentsCalendar(feedURL);
 
-    
     if (!Number.isInteger(numberOfDays) || numberOfDays < 1) {
         throw new Error("numberOfDays must be a positive integer");
     }
@@ -134,16 +134,9 @@ export async function getUpcomingEvents(
     for (const event of Object.values(calendar)) {
         if (event.type !== "VEVENT" || !event.start) continue;
 
-        const title = String(event.summary || "");
-        const eventURL = String(event.url || "");
-        const uid = String(event.uid || "");
-        const isAssignment =
-            /^assignment\s*:/i.test(title) ||
-            /\/(?:assignments|quizzes)\//i.test(eventURL) ||
-            /^event-(?:assignment|sub-assignment|quiz)(?:-|$)/i.test(uid) ||
-            /#(?:assignment|assignment_override|sub_assignment|quiz)_\d+/i.test(eventURL);
-
-        if (excludeAssignments && isAssignment) continue;
+        const isAssignment = isAssignmentEvent(event);
+        if ((assignmentsOnly && !isAssignment) ||
+            (excludeAssignments && isAssignment)) continue;
 
         const occurrences = event.rrule ? ical.expandRecurringEvent(event, {
             from: now,
@@ -177,6 +170,7 @@ export async function getUpcomingEvents(
 
             upcoming.push({
                 title: stripCourseName(summary) || "Untitled event",
+                type: isAssignment ? "assignment" : "event",
                 courseName,
                 location: occurrence.location || event.location || "",
                 start: timestamp,
@@ -185,8 +179,7 @@ export async function getUpcomingEvents(
         }
     }
 
-            const sorted = upcoming.sort((a, b) => a.start - b.start);
-    return sorted;
+    return upcoming.sort((a, b) => a.start - b.start);
 }
 
 // --- Missing assignments ---
@@ -248,18 +241,10 @@ async function fetchMissingAssignmentsCalendar(feedURL) {
     }
 }
 
-// function isAssignmentEvent(event) {
-//     const title = String(event.summary || "");
-//     const eventURL = String(event.url || "");
-
-//     return (
-//         /^assignment\s*:/i.test(title) ||
-//         /\/(?:assignments|quizzes)\//i.test(eventURL)
-//     );
-// }
-
-
-    function isAssignmentEvent(event) {
+// Canvas feeds contain both assignments and ordinary calendar events.
+// Prefer Canvas assignment markers over course names or due dates, which
+// can also appear on class meetings and other events.
+function isAssignmentEvent(event) {
     const title = String(event.summary || "");
     const url = String(event.url || "");
     const description = String(event.description || "");
@@ -269,9 +254,10 @@ async function fetchMissingAssignmentsCalendar(feedURL) {
         /^assignment\s*:/i.test(title) ||
         /\/(?:assignments|quizzes)\//i.test(url) ||
         /\/(?:assignments|quizzes)\//i.test(description) ||
+        /#(?:assignment|assignment_override|sub_assignment|quiz)_\d+/i.test(url) ||
         /(?:^|[-_])(?:assignment|quiz|sub-assignment)(?:[-_@.]|$)/i.test(uid)
     );
-    }
+}
 
 // Only link back to Canvas itself, never to an arbitrary URL from the feed.
 function getCanvasURL(event) {
