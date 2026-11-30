@@ -44,12 +44,30 @@ function getTomorrowDateKey(now) {
     return tomorrow.toISOString().slice(0, 10);
 }
 
+// Canvas feed summaries end with the course context in brackets,
+// e.g. "Assignment: Quiz 3 [CSS 360 A]".
+export function getCourseName(summary) {
+    const match = /\[([^\][]+)\]\s*$/.exec(String(summary || ""));
+    return match ? match[1].trim() : "";
+}
+
+function stripCourseName(summary) {
+    return String(summary || "").replace(/\s*\[[^\][]+\]\s*$/, "").trim();
+}
+
+// Compare course names ignoring case and whitespace,
+// so "css360" matches "CSS 360 A".
+function normalizeCourse(value) {
+    return String(value || "").toLowerCase().replace(/\s+/g, "");
+}
+
 export async function getUpcomingEvents(
     feedURL,
     { excludeAssignments = false,
       tomorrowOnly = false,
       numberOfDays = 14,
       now = new Date(),
+      course = null,
     } = {}
 ) {
         const calendar = await fetchMissingAssignmentsCalendar(feedURL);
@@ -63,6 +81,7 @@ export async function getUpcomingEvents(
     );
 
     const tomorrowDateKey = tomorrowOnly ? getTomorrowDateKey(now) : null;
+    const courseFilter = course ? normalizeCourse(course) : null;
     const upcoming = [];
 
     for (const event of Object.values(calendar)) {
@@ -101,8 +120,17 @@ export async function getUpcomingEvents(
                 continue;
             }
 
+            const summary = String(occurrence.summary || event.summary || "");
+            const courseName = getCourseName(summary);
+
+            if (courseFilter &&
+                !normalizeCourse(courseName).includes(courseFilter)) {
+                continue;
+            }
+
             upcoming.push({
-                title: occurrence.summary || event.summary || "Untitled event",
+                title: stripCourseName(summary) || "Untitled event",
+                courseName,
                 location: occurrence.location || event.location || "",
                 start: timestamp,
                 allDay

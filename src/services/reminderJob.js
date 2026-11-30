@@ -3,9 +3,9 @@ import {
   getConnectedUserIds,
   getCalendar,
   getCompletedAssignments
-} from "./calendarStore";
+} from "./calendarStore.js";
 
-import { getDueReminders } from "./canvasFeed";
+import { getDueReminders } from "./canvasFeed.js";
 
 // Prevent overlapping checks in one bot process.
 let isRunning = false;

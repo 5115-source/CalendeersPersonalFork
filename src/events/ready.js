@@ -80,6 +80,13 @@ const event = {
                   required: true,
                   min_value: 1,
                   max_value: 30
+              },
+              {
+                  name: "course",
+                  description: "Only show assignments for this course (e.g. CSS 360)",
+                  type: 3, //Discord option type 3 represents a string
+                  required: false,
+                  max_length: 100
               }
           ]
         },
