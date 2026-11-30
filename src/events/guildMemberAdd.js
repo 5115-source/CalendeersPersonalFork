@@ -10,11 +10,19 @@ const event = {
       (channel) => channel.name === CHANNEL_NAME
     );
 
+    // Servers without a welcome channel are allowed; skip the message.
+    if (!channel) return;
+
     /*
       TODO: Change getWelcomeMessage to getWelcomeMessageWithMeme to send a meme to welcome your user.
     */
     const welcomeMessage = await getWelcomeMessage(member.id);
-    channel.send(welcomeMessage);
+    // A failed send (e.g. missing permissions) should not crash the bot.
+    try {
+      await channel.send(welcomeMessage);
+    } catch (error) {
+      console.error("Failed to send welcome message:", error);
+    }
   },
 };
 
