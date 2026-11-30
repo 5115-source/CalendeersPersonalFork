@@ -1,4 +1,6 @@
 import { expect } from "chai";
+import { MessageFlags } from "discord.js";
+import readyEvent from "../../src/events/ready.js";
 import event from "../../src/events/interactionCreate.js";
 import {
     getCompletedAssignments,
@@ -14,6 +16,7 @@ function createCommandInteraction(commandName, options = {}) {
     let editedReply;
     let modal;
     let deferred = false;
+    let deferredOptions;
 
     const interaction = {
         commandName,
@@ -37,6 +40,7 @@ function createCommandInteraction(commandName, options = {}) {
 
         deferReply: async (response) => {
             deferred = true;
+            deferredOptions = response;
         },
 
         editReply: async (response) => {
@@ -51,11 +55,19 @@ function createCommandInteraction(commandName, options = {}) {
         getReply: () => reply,
         getEditedReply: () => editedReply,
         getModal: () => modal,
-        wasDeferred: () => deferred
+        wasDeferred: () => deferred,
+        getDeferredOptions: () => deferredOptions
     };
 
     return interaction;
 }
+
+describe("Client Ready Event", function () {
+    it("uses the clientReady event for command registration", function () {
+        expect(readyEvent.name).to.equal("clientReady");
+        expect(readyEvent.once).to.equal(true);
+    });
+});
 
 describe("Calendeers Slash Command Smoke Tests", function () {
 
@@ -139,8 +151,8 @@ describe("Calendeers Slash Command Smoke Tests", function () {
 
             await event.execute(interaction);
 
-            expect(interaction.getReply().ephemeral)
-                .to.equal(true);
+            expect(interaction.getReply().flags)
+                .to.equal(MessageFlags.Ephemeral);
 
         });
 
@@ -161,6 +173,8 @@ describe("Calendeers Slash Command Smoke Tests", function () {
 
             expect(interaction.wasDeferred())
                 .to.equal(true);
+            expect(interaction.getDeferredOptions().flags)
+                .to.equal(MessageFlags.Ephemeral);
 
         });
 
@@ -193,6 +207,8 @@ describe("Calendeers Slash Command Smoke Tests", function () {
 
             expect(interaction.wasDeferred())
                 .to.equal(true);
+            expect(interaction.getDeferredOptions().flags)
+                .to.equal(MessageFlags.Ephemeral);
 
         });
 
@@ -227,6 +243,8 @@ describe("Calendeers Slash Command Smoke Tests", function () {
 
             expect(interaction.wasDeferred())
                 .to.equal(true);
+            expect(interaction.getDeferredOptions().flags)
+                .to.equal(MessageFlags.Ephemeral);
 
             expect(interaction.getEditedReply())
                 .to.include("Please enter a number between 1 and 30");
@@ -278,6 +296,8 @@ describe("Calendeers Slash Command Smoke Tests", function () {
 
             expect(interaction.wasDeferred())
                 .to.equal(true);
+            expect(interaction.getDeferredOptions().flags)
+                .to.equal(MessageFlags.Ephemeral);
 
         });
 
@@ -376,6 +396,7 @@ describe("Calendeers Slash Command Smoke Tests", function () {
 
             let editedResponse;
             let deferred = false;
+            let deferredOptions;
 
             const interaction = {
 
@@ -396,8 +417,9 @@ describe("Calendeers Slash Command Smoke Tests", function () {
                     getUploadedFiles: () => undefined
                 },
 
-                deferReply: async () => {
+                deferReply: async (response) => {
                     deferred = true;
+                    deferredOptions = response;
                 },
 
                 editReply: async (response) => {
@@ -409,6 +431,7 @@ describe("Calendeers Slash Command Smoke Tests", function () {
             await event.execute(interaction);
 
             expect(deferred).to.equal(true);
+            expect(deferredOptions.flags).to.equal(MessageFlags.Ephemeral);
 
             expect(editedResponse)
                 .to.include("Please upload your Register.UW .ics file");

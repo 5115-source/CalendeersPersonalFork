@@ -1,4 +1,4 @@
-import { sendAssignmentReminders } from "../services/reminderJob";
+import { sendAssignmentReminders } from "../services/reminderJob.js";
 
 
 /**
@@ -35,7 +35,7 @@ function scheduleDailyReminders(client) {
 }
 
 const event = {
-  name: "ready",
+  name: "clientReady",
   once: true,
 
   async execute(client) {
@@ -111,7 +111,7 @@ const event = {
         await guild.commands.create(command);
       }
 
-      console.log(`Registered /ping in ${guild.name}`);
+      console.log(`Registered ${commands.map(command => `/${command.name}`).join(", ")} in ${guild.name}`);
     }
     // Start automatic daily assignment reminders
     scheduleDailyReminders(client);
