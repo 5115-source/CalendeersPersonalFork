@@ -185,7 +185,7 @@ const event = {
       }
 
       if (command === "schedule") {
-        await interaction.deferReply({ flags: MessageFlags.emeral });
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
         try {
           const url = getCalendar(interaction.user.id);
