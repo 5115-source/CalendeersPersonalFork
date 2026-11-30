@@ -241,12 +241,19 @@ async function fetchMissingAssignmentsCalendar(feedURL) {
     }
 }
 
+// node-ical parses "URL;VALUE=URI:..." (the form real Canvas feeds use) into
+// { params, val } rather than a plain string.
+function getEventURL(event) {
+    const value = event.url;
+    return String((typeof value === "object" && value ? value.val : value) || "");
+}
+
 // Canvas feeds contain both assignments and ordinary calendar events.
 // Prefer Canvas assignment markers over course names or due dates, which
 // can also appear on class meetings and other events.
 function isAssignmentEvent(event) {
     const title = String(event.summary || "");
-    const url = String(event.url || "");
+    const url = getEventURL(event);
     const description = String(event.description || "");
     const uid = String(event.uid || "");
 
@@ -260,12 +267,27 @@ function isAssignmentEvent(event) {
 }
 
 // Only link back to Canvas itself, never to an arbitrary URL from the feed.
+// A real feed points at the calendar page
+// (calendar?include_contexts=course_<c>#assignment_<a>), so turn that into a
+// direct link to the assignment.
 function getCanvasURL(event) {
     try {
-        const url = new URL(String(event.url || ""));
-        return url.protocol === "https:" && url.hostname === "canvas.uw.edu"
-            ? url.toString()
-            : "";
+        const url = new URL(getEventURL(event));
+        if (url.protocol !== "https:" || url.hostname !== "canvas.uw.edu") {
+            return "";
+        }
+
+        // A port or credentials mean this is not a normal Canvas link.
+        if (url.port || url.username || url.password) {
+            return "";
+        }
+
+        const course = /^course_(\d+)$/.exec(url.searchParams.get("include_contexts") || "")?.[1];
+        const assignment = /^#assignment_(\d+)$/.exec(url.hash)?.[1];
+
+        return course && assignment
+            ? `https://canvas.uw.edu/courses/${course}/assignments/${assignment}`
+            : url.toString();
     } catch {
         return "";
     }
