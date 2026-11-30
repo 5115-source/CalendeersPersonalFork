@@ -1,4 +1,4 @@
-import { sendAssignmentReminders } from "../services/reminderJob";
+import { sendAssignmentReminders } from "../services/reminderJob.js";
 
 
 /**
