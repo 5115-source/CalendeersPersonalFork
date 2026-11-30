@@ -6,9 +6,16 @@ import {
     createDecipheriv,
 } from "node:crypto";
 
-const FILE = path.resolve("data/calendar-links.json");
-const SCHEDULE_FILE = path.resolve("data/class-schedules.json");
-const COMPLETED_FILE = path.resolve("data/completed-assignments.json");
+function getDataDir() {
+    if (process.env.CALENDAR_DATA_DIR) {
+        return process.env.CALENDAR_DATA_DIR;
+    }
+    return "data";
+}
+
+const FILE = () => path.resolve(getDataDir(), "calendar-links.json");
+const SCHEDULE_FILE = () => path.resolve(getDataDir(), "class-schedules.json");
+const COMPLETED_FILE = () => path.resolve(getDataDir(), "completed-assignments.json");
 
 function getKey() {
     const hex = process.env.CALENDAR_ENCRYPTION_KEY || "";
@@ -71,52 +78,79 @@ function decrypt(record) {
 }
 
 export function saveCalendar(userId, url) {
-    const database = readDatabase(FILE);
+    if (!userId) throw new Error("userId is required");
+    if (!url) throw new Error("url is required");
+
+    const database = readDatabase(FILE());
     database[userId] = encrypt(url);
-    saveDatabase(FILE, database);
+    saveDatabase(FILE(), database);
 }
 
 export function getCalendar(userId) {
-    const record = readDatabase(FILE)[userId];
-    return record ? decrypt(record) : null;
+    if (!userId) return null;
+
+    const record = readDatabase(FILE())[userId];
+    if (!record) return null;
+
+    try {
+        return decrypt(record);
+    } catch {
+        return null;
+    }
 }
 
 export function removeCalendar(userId) {
-    return removeRecord(FILE, userId);
+    return removeRecord(FILE(), userId);
 }
 
 export function saveSchedule(userId, schedule) {
-    const database = readDatabase(SCHEDULE_FILE);
+    if (!userId) throw new Error("userId is required");
+    if (!schedule) throw new Error("schedule is required");
+
+    const database = readDatabase(SCHEDULE_FILE());
     database[userId] = encrypt(JSON.stringify(schedule));
-    saveDatabase(SCHEDULE_FILE, database);
+    saveDatabase(SCHEDULE_FILE(), database);
 }
 
 export function getSchedule(userId) {
-    const record = readDatabase(SCHEDULE_FILE)[userId];
-    return record ? JSON.parse(decrypt(record)) : null;
+    if (!userId) return null;
+
+    const record = readDatabase(SCHEDULE_FILE())[userId];
+    if (!record) return null;
+
+    try {
+        return JSON.parse(decrypt(record));
+    } catch {
+        return null;
+    }
 }
 
 export function removeSchedule(userId) {
-    return removeRecord(SCHEDULE_FILE, userId);
+    return removeRecord(SCHEDULE_FILE(), userId);
 }
 
-// Canvas assignment UIDs the user has marked done; not sensitive, so stored as-is.
 export function getCompletedAssignments(userId) {
-    return readDatabase(COMPLETED_FILE)[userId] || [];
+    if (!userId) return [];
+
+    const result = readDatabase(COMPLETED_FILE())[userId];
+    return Array.isArray(result) ? result : [];
 }
 
 export function markAssignmentsCompleted(userId, assignmentIds) {
-    const database = readDatabase(COMPLETED_FILE);
+    if (!userId) throw new Error("userId is required");
+    if (!Array.isArray(assignmentIds)) throw new Error("assignmentIds must be an array");
+
+    const database = readDatabase(COMPLETED_FILE());
     const completed = new Set(database[userId] || []);
 
     for (const id of assignmentIds) completed.add(id);
 
     database[userId] = [...completed];
-    saveDatabase(COMPLETED_FILE, database);
+    saveDatabase(COMPLETED_FILE(), database);
 }
 
 export function removeCompletedAssignments(userId) {
-    return removeRecord(COMPLETED_FILE, userId);
+    return removeRecord(COMPLETED_FILE(), userId);
 }
 
 function removeRecord(file, userId) {
@@ -131,11 +165,7 @@ function removeRecord(file, userId) {
     return existed;
 }
 
-/**
- * Return the Discord IDs of students
- * who have connected their Canvas calendars.
- */
 export function getConnectedUserIds() {
-  const database = readDatabase(FILE);
-  return Object.keys(database);
+    const database = readDatabase(FILE());
+    return Object.keys(database);
 }
