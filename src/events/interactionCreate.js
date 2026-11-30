@@ -1,4 +1,3 @@
-
 import {
   ModalBuilder,
   TextInputBuilder,
@@ -6,7 +5,8 @@ import {
   LabelBuilder,
   FileUploadBuilder,
   ActionRowBuilder,
-  StringSelectMenuBuilder
+  StringSelectMenuBuilder,
+  MessageFlags
 } from "discord.js";
 
 import {
@@ -179,13 +179,13 @@ const event = {
           content: removed
             ? "✅ Your calendars were removed."
             : "You don't have a connected calendar.",
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
 
       if (command === "schedule") {
-        await interaction.deferReply({ ephemeral: true });
+        await interaction.deferReply({ flags: MessageFlags.emeral });
 
         try {
           const url = getCalendar(interaction.user.id);
@@ -227,7 +227,7 @@ const event = {
       }
 
       if (command === "upcoming-assignments") {
-        await interaction.deferReply({ ephemeral: true });
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
         try {
             const numberOfDays =
@@ -293,7 +293,7 @@ const event = {
       }
 
       if (command === "missing") {
-        await interaction.deferReply({ ephemeral: true });
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
         try {
           const lookbackDays =
@@ -338,7 +338,7 @@ const event = {
       }
 
       if (command === "classes") {
-        await interaction.deferReply({ ephemeral: true });
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
         try {
           const schedule = getSchedule(interaction.user.id);
@@ -387,7 +387,7 @@ const event = {
         console.error("Failed to mark assignments done:", error);
         await interaction.reply({
           content: "Unable to save that. Please try again.",
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
       }
       return;
@@ -398,7 +398,7 @@ const event = {
       interaction.isModalSubmit() &&
       interaction.customId === "connect_calendar"
     ) {
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       try {
         const input =
