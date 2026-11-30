@@ -1,0 +1,226 @@
+import {
+  ModalBuilder, TextInputBuilder, TextInputStyle, LabelBuilder,
+  FileUploadBuilder, MessageFlags
+} from "discord.js";
+import {
+  getCalendar, removeCalendar, getSchedule, removeSchedule,
+  getCompletedAssignments, removeCompletedAssignments
+} from "../services/calendarStore.js";
+import {
+  getUpcomingEvents, getMissingAssignments, CanvasFeedError
+} from "../services/canvasFeed.js";
+import { formatClassSchedule } from "../services/classSchedule.js";
+import {
+  safeText, formatUpcomingEvents, formatMissingAssignments, buildMarkDoneMenu
+} from "./formatters.js";
+
+function canvasErrorMessage(error, fallback) {
+  return error instanceof CanvasFeedError ? error.message : fallback;
+}
+
+export async function handlePing(interaction) {
+  await interaction.reply(
+    "Heya! Calendeers is online!"
+  );
+}
+
+export async function handleConnect(interaction) {
+  const urlInput = new TextInputBuilder()
+    .setCustomId("calendar_url")
+    .setStyle(TextInputStyle.Paragraph)
+    .setPlaceholder("https://canvas.uw.edu/feeds/...")
+    .setRequired(true)
+    .setMaxLength(1000);
+
+  const fileInput = new FileUploadBuilder()
+    .setCustomId("schedule_file")
+    .setMinValues(1)
+    .setMaxValues(1)
+    .setRequired(true);
+
+  const modal = new ModalBuilder()
+    .setCustomId("connect_calendar")
+    .setTitle("Connect Your Calendars")
+    .addLabelComponents(
+      new LabelBuilder()
+        .setLabel("Canvas Calendar Feed URL")
+        .setTextInputComponent(urlInput),
+      new LabelBuilder()
+        .setLabel("Register.UW Class Schedule (.ics)")
+        .setFileUploadComponent(fileInput)
+    );
+
+  await interaction.showModal(modal);
+}
+
+export async function handleDisconnect(interaction) {
+  const removedCalendar = removeCalendar(interaction.user.id);
+  const removedSchedule = removeSchedule(interaction.user.id);
+  removeCompletedAssignments(interaction.user.id);
+  const removed = removedCalendar || removedSchedule;
+
+  await interaction.reply({
+    content: removed
+      ? "✅ Your calendars were removed."
+      : "You don't have a connected calendar.",
+    flags: MessageFlags.Ephemeral
+  });
+}
+
+export async function handleSchedule(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  try {
+    const url = getCalendar(interaction.user.id);
+
+    if (!url) {
+      await interaction.editReply(
+        "Please use `/connect` first."
+      );
+      return;
+    }
+
+    const events = await getUpcomingEvents(url);
+
+    if (events.length === 0) {
+      await interaction.editReply(
+        "📅 No upcoming calendar events found."
+      );
+      return;
+    }
+
+    await interaction.editReply({
+      content: formatUpcomingEvents(
+        events,
+        "Your Upcoming Canvas Events"
+      ),
+      allowedMentions: { parse: [] }
+    });
+
+  } catch (error) {
+    console.error("Failed to load schedule:", error);
+    await interaction.editReply(
+      canvasErrorMessage(error, "Unable to load your Canvas calendar. Please check your feed connection.")
+    );
+  }
+}
+
+export async function handleUpcomingAssignments(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  try {
+    const numberOfDays = interaction.options.getInteger("number-of-days");
+    const course = interaction.options.getString("course")?.trim() || null;
+
+    if (!Number.isInteger(numberOfDays) ||
+        numberOfDays < 1 ||
+        numberOfDays > 30) {
+      await interaction.editReply("Please enter a number between 1 and 30.");
+      return;
+    }
+
+    const url = getCalendar(interaction.user.id);
+
+    if (!url) {
+      await interaction.editReply("Please use `/connect` first.");
+      return;
+    }
+
+    const events = await getUpcomingEvents(url, { numberOfDays, course });
+
+    if (events.length === 0) {
+      await interaction.editReply(
+        `📅 No upcoming assignments or events found ` +
+        `within the next ${numberOfDays} days` +
+        (course ? ` for "${safeText(course, 60)}"` : "") +
+        `.`
+      );
+      return;
+    }
+
+    await interaction.editReply({
+      content: formatUpcomingEvents(
+        events,
+        `Your Upcoming Assignments (Next ${numberOfDays} Days` +
+        (course ? `, ${safeText(course, 60)}` : "") +
+        `)`
+      ),
+      allowedMentions: { parse: [] }
+    });
+
+  } catch (error) {
+    console.error("Failed to load upcoming assignments:", error);
+    await interaction.editReply(
+      canvasErrorMessage(error, "Unable to retrieve your upcoming assignments. Please check your Canvas connection.")
+    );
+  }
+}
+
+export async function handleMissing(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  try {
+    const lookbackDays =
+      interaction.options.getInteger("days") ?? 14;
+    const url = getCalendar(interaction.user.id);
+
+    if (!url) {
+      await interaction.editReply(
+        "Please use `/connect` first."
+      );
+      return;
+    }
+
+    const missing = await getMissingAssignments(url, {
+      lookbackDays,
+      completedIds: getCompletedAssignments(interaction.user.id)
+    });
+
+    if (missing.length === 0) {
+      await interaction.editReply(
+        `🎉 No missing assignments in the past ${lookbackDays} days!`
+      );
+      return;
+    }
+
+    await interaction.editReply({
+      content: formatMissingAssignments(missing, lookbackDays),
+      components: [buildMarkDoneMenu(missing)],
+      allowedMentions: { parse: [] }
+    });
+
+  } catch (error) {
+    console.error("Failed to load missing assignments:", error);
+    await interaction.editReply(
+      canvasErrorMessage(error, "Unable to check your missing assignments. Please check your Canvas connection.")
+    );
+  }
+}
+
+export async function handleClasses(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  try {
+    const schedule = getSchedule(interaction.user.id);
+
+    if (!schedule) {
+      await interaction.editReply(
+        "Please use `/connect` and upload your Register.UW " +
+        "`.ics` schedule first."
+      );
+      return;
+    }
+
+    await interaction.editReply({
+      content: formatClassSchedule(schedule),
+      allowedMentions: { parse: [] }
+    });
+
+  } catch (error) {
+    console.error("Failed to load classes:", error);
+    await interaction.editReply(
+      "Unable to load your class schedule. " +
+      "Please try `/connect` again."
+    );
+  }
+}
