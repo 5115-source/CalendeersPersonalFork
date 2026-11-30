@@ -23,7 +23,8 @@ function createCommandInteraction(commandName, options = {}) {
         },
 
         options: {
-            getInteger: (name) => options[name] ?? null
+            getInteger: (name) => options[name] ?? null,
+            getString: (name) => options[name] ?? null
         },
 
         isChatInputCommand: () => true,

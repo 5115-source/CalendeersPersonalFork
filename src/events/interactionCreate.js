@@ -63,6 +63,7 @@ export function formatEventDate(timestamp, allDay) {
 export function formatUpcomingEvents(events, heading) {
   const lines = events.map(item =>
     `📚 **${safeText(item.title)}**\n` +
+    (item.courseName ? `🎓 ${safeText(item.courseName, 60)}\n` : "") +
     `🕒 ${formatEventDate(item.start, item.allDay)}\n` +
     (item.location ? `📍 ${safeText(item.location, 60)}` : "")
   );
@@ -231,6 +232,8 @@ const event = {
         try {
             const numberOfDays =
                 interaction.options.getInteger("number-of-days");
+            const course =
+                interaction.options.getString("course")?.trim() || null;
 
             if (!Number.isInteger(numberOfDays) ||
                 numberOfDays < 1 ||
@@ -252,13 +255,16 @@ const event = {
             }
 
             const events = await getUpcomingEvents(url, {
-                numberOfDays
+                numberOfDays,
+                course
             });
 
             if (events.length === 0) {
                 await interaction.editReply(
                     `📅 No upcoming assignments or events found ` +
-                    `within the next ${numberOfDays} days.`
+                    `within the next ${numberOfDays} days` +
+                    (course ? ` for "${safeText(course, 60)}"` : "") +
+                    `.`
                 );
                 return;
             }
@@ -266,7 +272,9 @@ const event = {
             await interaction.editReply({
                 content: formatUpcomingEvents(
                     events,
-                    `Your Upcoming Assignments (Next ${numberOfDays} Days)`
+                    `Your Upcoming Assignments (Next ${numberOfDays} Days` +
+                    (course ? `, ${safeText(course, 60)}` : "") +
+                    `)`
                 ),
                 allowedMentions: { parse: [] }
             });
