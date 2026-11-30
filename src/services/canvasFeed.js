@@ -2,21 +2,68 @@ import axios from "axios";
 import ical from "node-ical";
 
 export function validateFeedURL(input) {
+    if (typeof input !== "string") {
+        throw new TypeError("URL must be a string");
+    }
+
+    if (input.length > 2048) {
+        throw new Error("Invalid UW Canvas Calendar Feed URL");
+    }
+
+    if (/[\r\t\x00-\x08\x0b\x0c\x0e-\x1f]/.test(input)) {
+        throw new Error("Invalid UW Canvas Calendar Feed URL");
+    }
+
     const cleaned = input.trim().replace(/^webcal:\/\//i, "https://");
 
-    const url = new URL(cleaned);
+    if (cleaned.length === 0) {
+        throw new Error("Invalid UW Canvas Calendar Feed URL");
+    }
 
-    const valid = 
-        url.protocol === "https:" &&
-        url.hostname === "canvas.uw.edu" &&
-        !url.port &&
-        !url.username &&
-        !url.password &&
-        !url.search &&
-        !url.hash &&
-        /^\/feeds\/calendars\/user_[a-zA-Z0-9_-]+\.ics$/.test(url.pathname);
+    if (!cleaned.startsWith("https://")) {
+        throw new Error("Invalid UW Canvas Calendar Feed URL");
+    }
 
-    if (!valid) {
+    if (cleaned.includes("@")) {
+        throw new Error("Invalid UW Canvas Calendar Feed URL");
+    }
+
+    if (/:(\d+)?\//.test(cleaned.split("://")[1])) {
+        throw new Error("Invalid UW Canvas Calendar Feed URL");
+    }
+
+    if (/%/.test(cleaned.split("://")[1].split("/")[0])) {
+        throw new Error("Invalid UW Canvas Calendar Feed URL");
+    }
+
+    let url;
+    try {
+        url = new URL(cleaned);
+    } catch {
+        throw new Error("Invalid UW Canvas Calendar Feed URL");
+    }
+
+    if (url.protocol !== "https:") {
+        throw new Error("Invalid UW Canvas Calendar Feed URL");
+    }
+
+    if (url.hostname !== "canvas.uw.edu") {
+        throw new Error("Invalid UW Canvas Calendar Feed URL");
+    }
+
+    if (url.port) {
+        throw new Error("Invalid UW Canvas Calendar Feed URL");
+    }
+
+    if (url.username || url.password) {
+        throw new Error("Invalid UW Canvas Calendar Feed URL");
+    }
+
+    if (url.search || url.hash) {
+        throw new Error("Invalid UW Canvas Calendar Feed URL");
+    }
+
+    if (!/^\/feeds\/calendars\/user_[a-zA-Z0-9_-]+\.ics$/.test(url.pathname)) {
         throw new Error("Invalid UW Canvas Calendar Feed URL");
     }
 
