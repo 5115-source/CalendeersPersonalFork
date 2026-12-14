@@ -340,6 +340,86 @@ export async function getMissingAssignments(feedURL, options = {}) {
     return findMissingAssignments(calendar, options);
 }
 
+// --- Weekly summary ---
+
+/**
+ * Bucket the user's Canvas assignments for a weekly reflection:
+ * - completed: flagged done by the user during the past `weekDays` days
+ *   (flag times come from the /missing mark-done menu),
+ * - missing: due in the past week but never flagged done,
+ * - upcoming: due within the next `weekDays` days and not flagged done.
+ */
+export function findWeeklySummary(
+    calendar,
+    { now = new Date(), completedTimes = {}, weekDays = 7 } = {}
+) {
+    if (!Number.isInteger(weekDays) || weekDays < 1) {
+        throw new Error("weekDays must be a positive integer");
+    }
+
+    const weekMs = weekDays * 86400000;
+    const weekStart = now.getTime() - weekMs;
+    const weekEnd = now.getTime() + weekMs;
+    const completedIds = new Set(Object.keys(completedTimes));
+
+    const completed = [];
+    const missing = [];
+    const upcoming = [];
+
+    for (const event of Object.values(calendar)) {
+        if (event.type !== "VEVENT" || !event.start) continue;
+        if (!isAssignmentEvent(event)) continue;
+
+        const id = String(event.uid || "");
+        if (!id) continue;
+
+        const due = new Date(event.start).getTime();
+        if (Number.isNaN(due)) continue;
+
+        const summary = String(event.summary || "");
+        const allDay = Boolean(event.start.dateOnly);
+        const item = {
+            id,
+            title: stripCourseName(summary.replace(/^assignment\s*:\s*/i, ""))
+                || "Untitled assignment",
+            courseName: getCourseName(summary),
+            url: getCanvasURL(event),
+            due,
+            allDay
+        };
+
+        if (completedIds.has(id)) {
+            const flaggedAt = completedTimes[id];
+            if (flaggedAt >= weekStart && flaggedAt <= now.getTime()) {
+                completed.push(item);
+            }
+            continue;
+        }
+
+        // An all-day assignment is not missing until that whole day is over.
+        const deadline = allDay ? due + 86400000 : due;
+
+        if (deadline < now.getTime() && deadline >= weekStart) {
+            missing.push(item);
+        } else if (deadline >= now.getTime() && due <= weekEnd) {
+            upcoming.push(item);
+        }
+    }
+
+    const byDue = (a, b) => a.due - b.due;
+
+    return {
+        completed: completed.sort(byDue),
+        missing: missing.sort(byDue),
+        upcoming: upcoming.sort(byDue)
+    };
+}
+
+export async function getWeeklySummary(feedURL, options = {}) {
+    const calendar = await fetchMissingAssignmentsCalendar(feedURL);
+    return findWeeklySummary(calendar, options);
+}
+
 
 /**
  * Return a calendar date using the bot's

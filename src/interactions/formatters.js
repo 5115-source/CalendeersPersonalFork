@@ -85,3 +85,43 @@ export function buildMarkDoneMenu(assignments) {
 
   return new ActionRowBuilder().addComponents(menu);
 }
+
+const MAX_SUMMARY_ITEMS = 5;
+
+function formatSummaryLines(items) {
+  const lines = items.slice(0, MAX_SUMMARY_ITEMS).map(item =>
+    `• **${safeText(item.title, 45)}**` +
+    (item.courseName ? ` (${safeText(item.courseName, 25)})` : "") +
+    ` — ${formatEventDate(item.due, item.allDay)}`
+  );
+
+  if (items.length > MAX_SUMMARY_ITEMS) {
+    lines.push(`…and ${items.length - MAX_SUMMARY_ITEMS} more`);
+  }
+
+  return lines.join("\n");
+}
+
+export function formatWeeklySummary({ completed, missing, upcoming }) {
+  const sections = [
+    "🦌 **Your Weekly Summary**",
+    "",
+    "**📘 Past week**",
+    `✅ Marked done this week: ${completed.length}` +
+      (completed.length ? `\n${formatSummaryLines(completed)}` : ""),
+    "",
+    missing.length
+      ? `⚠️ Due last week but not marked done: ${missing.length}\n` +
+        formatSummaryLines(missing) +
+        "\nAlready turned one in? Run `/missing` to mark it done."
+      : "⚠️ Nothing from last week is still unsubmitted. Nice work!",
+    "",
+    "**📅 Upcoming week**",
+    upcoming.length
+      ? `${upcoming.length} ${upcoming.length === 1 ? "assignment" : "assignments"} due ` +
+        `in the next 7 days:\n${formatSummaryLines(upcoming)}`
+      : "No assignments due in the next 7 days."
+  ];
+
+  return sections.join("\n");
+}

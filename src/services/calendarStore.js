@@ -129,23 +129,47 @@ export function removeSchedule(userId) {
     return removeRecord(SCHEDULE_FILE(), userId);
 }
 
-export function getCompletedAssignments(userId) {
-    if (!userId) return [];
+// Completion records map assignment IDs to the timestamp they were
+// flagged done. Older versions stored a plain array of IDs; those
+// entries keep a timestamp of 0 ("flagged at an unknown time").
+function normalizeCompleted(record) {
+    if (Array.isArray(record)) {
+        return Object.fromEntries(record.map(id => [String(id), 0]));
+    }
 
-    const result = readDatabase(COMPLETED_FILE())[userId];
-    return Array.isArray(result) ? result : [];
+    if (record && typeof record === "object") {
+        return Object.fromEntries(
+            Object.entries(record).map(([id, flaggedAt]) =>
+                [id, Number.isFinite(flaggedAt) ? flaggedAt : 0])
+        );
+    }
+
+    return {};
 }
 
-export function markAssignmentsCompleted(userId, assignmentIds) {
+export function getCompletedAssignments(userId) {
+    return Object.keys(getCompletedAssignmentTimes(userId));
+}
+
+export function getCompletedAssignmentTimes(userId) {
+    if (!userId) return {};
+
+    return normalizeCompleted(readDatabase(COMPLETED_FILE())[userId]);
+}
+
+export function markAssignmentsCompleted(userId, assignmentIds, flaggedAt = Date.now()) {
     if (!userId) throw new Error("userId is required");
     if (!Array.isArray(assignmentIds)) throw new Error("assignmentIds must be an array");
 
     const database = readDatabase(COMPLETED_FILE());
-    const completed = new Set(database[userId] || []);
+    const completed = normalizeCompleted(database[userId]);
 
-    for (const id of assignmentIds) completed.add(id);
+    for (const id of assignmentIds) {
+        // Keep the original flag time if an assignment is re-marked.
+        if (!Object.hasOwn(completed, id)) completed[String(id)] = flaggedAt;
+    }
 
-    database[userId] = [...completed];
+    database[userId] = completed;
     saveDatabase(COMPLETED_FILE(), database);
 }
 

@@ -445,9 +445,68 @@ describe("Calendar Store", function () {
                 const rawData = JSON.parse(
                     fs.readFileSync(COMPLETED_FILE, "utf8")
                 );
-                expect(Array.isArray(rawData[userId])).to.be.true;
-                expect(rawData[userId]).to.include("assignment-1");
+                expect(rawData[userId]).to.be.an("object");
+                expect(Object.keys(rawData[userId])).to.include("assignment-1");
             }
+        });
+
+        it("should record when each assignment was flagged done", async function () {
+            const userId = "123456789";
+
+            const { markAssignmentsCompleted, getCompletedAssignmentTimes } =
+                await import("../src/services/calendarStore.js");
+            markAssignmentsCompleted(userId, ["assignment-1"], 1000);
+            markAssignmentsCompleted(userId, ["assignment-2"], 2000);
+
+            expect(getCompletedAssignmentTimes(userId)).to.deep.equal({
+                "assignment-1": 1000,
+                "assignment-2": 2000
+            });
+        });
+
+        it("should keep the original flag time when re-marking an assignment",
+            async function () {
+                const userId = "123456789";
+
+                const { markAssignmentsCompleted, getCompletedAssignmentTimes } =
+                    await import("../src/services/calendarStore.js");
+                markAssignmentsCompleted(userId, ["assignment-1"], 1000);
+                markAssignmentsCompleted(userId, ["assignment-1"], 5000);
+
+                expect(getCompletedAssignmentTimes(userId)).to.deep.equal({
+                    "assignment-1": 1000
+                });
+            }
+        );
+
+        it("should read legacy array records without flag times", async function () {
+            const userId = "123456789";
+            const { COMPLETED_FILE } = getTestFiles();
+            fs.writeFileSync(
+                COMPLETED_FILE,
+                JSON.stringify({ [userId]: ["legacy-1", "legacy-2"] })
+            );
+
+            const {
+                markAssignmentsCompleted,
+                getCompletedAssignments,
+                getCompletedAssignmentTimes
+            } = await import("../src/services/calendarStore.js");
+
+            expect(getCompletedAssignments(userId))
+                .to.have.members(["legacy-1", "legacy-2"]);
+            expect(getCompletedAssignmentTimes(userId)).to.deep.equal({
+                "legacy-1": 0,
+                "legacy-2": 0
+            });
+
+            markAssignmentsCompleted(userId, ["assignment-3"], 3000);
+
+            expect(getCompletedAssignmentTimes(userId)).to.deep.equal({
+                "legacy-1": 0,
+                "legacy-2": 0,
+                "assignment-3": 3000
+            });
         });
 
         it("should append to existing completed assignments", async function () {
