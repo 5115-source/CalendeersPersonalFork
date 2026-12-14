@@ -1,6 +1,6 @@
 import {
   handleHelp, handlePing, handleConnect, handleDisconnect, handleSchedule,
-  handleUpcomingAssignments, handleMissing, handleClasses, handleStatus
+    handleUpcomingAssignments, handleMissing, handleClasses, handleStatus, handlePrivacy
 } from "../interactions/commands.js";
 import { handleMarkDone, handleConnectSubmit } from "../interactions/components.js";
 import { MessageFlags } from "discord.js";
@@ -18,7 +18,8 @@ const commands = new Map([
   ["upcoming-assignments", handleUpcomingAssignments],
   ["missing", handleMissing],
   ["classes", handleClasses],
-  ["status", handleStatus]
+  ["status", handleStatus],
+  ["privacy", handlePrivacy]
 ]);
 
 const event = {
