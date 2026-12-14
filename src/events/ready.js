@@ -73,10 +73,14 @@ const event = {
           name: "ping",
           description: "Check whether Calendeers is online"
         },
+                {
+          name: "status",
+          description: "Check your calendar connection status"
+        },
         {
-  name: "status",
-  description: "Check your calendar connection status"
-},
+          name: "privacy",
+          description: "Learn how your data is handled"
+        },
         {
           name: "upcoming-assignments",
           description: "View upcoming Canvas assignments",

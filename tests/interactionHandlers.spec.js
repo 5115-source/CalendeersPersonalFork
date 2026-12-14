@@ -332,4 +332,23 @@ describe("interaction routing and handlers", () => {
     expect(request.response.content).to.include("Canvas Calendar: ✅ Connected");
     expect(request.response.content).to.include("Class Schedule: ❌ Not connected");
   });
-});
+  it("shows privacy information privately", async () => {
+    const request = interaction("command", "privacy");
+    await event.execute(request);
+
+    expect(request.response.content).to.include("Privacy Information");
+    expect(request.response.content).to.include("encrypted when stored");
+    expect(request.response.content).to.include("not encrypted");
+    expect(request.response.content).to.include("/disconnect");
+    expect(request.response.flags).to.equal(MessageFlags.Ephemeral);
+  });
+
+  it("does not expose private calendar links", async () => {
+    saveCalendar("user-one", feedURL);
+
+    const request = interaction("command", "privacy");
+    await event.execute(request);
+
+    expect(request.response.content).to.not.include(feedURL);
+  });
+  });
