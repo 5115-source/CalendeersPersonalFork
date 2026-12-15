@@ -1,4 +1,5 @@
 {
   "require": ["esbuild-runner/register"],
-  "exit": true
+  "exit": true,
+  "sort": true
 }
