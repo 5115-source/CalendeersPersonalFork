@@ -14,6 +14,22 @@ This bot is currently under development, should be released by end of 2026. Stay
 - `/disconnect` removes your linked calendars and saved class schedule.
 - `/upcoming-assignments` shows your upcoming assignments (events) for the amount of days specified when running the command
 - `/missing [days]` privately lists Canvas assignments that are past due (in the last 14 days by default, up to 120) with a link and how late each one is. Canvas calendar feeds don't include submission status, so use the menu under the list to mark assignments you've already turned in as done and they won't show up again.
+- `/daily-plan set time:HH:MM` privately lists assignments due in the next 30 days. Choose up to five across the menu pages and press **Save plan**. The time is today in Pacific Time, using a 24-hour clock (for example, `/daily-plan set time:18:30`). Saving replaces your previous plan.
+- `/daily-plan view` shows today's saved assignments and reminder status. `/daily-plan clear` removes the plan and cancels its pending reminder.
+
+The planner sends a private DM at the chosen time; enable DMs from the bot's server. Plans expire at midnight Pacific Time. If the bot is offline at the selected time, it attempts delivery when it restarts that day. Checks run every 30 seconds. A failed DM is shown in `/daily-plan view`; enable DMs and create a new plan to try again. On the fall daylight-saving transition, an ambiguous time uses its earliest occurrence still in the future; nonexistent spring-forward times are rejected.
+
+## Privacy and stored data
+
+The bot stores calendar URLs, class schedules, and daily plans in the configured data directory (`data/` by default), encrypted with `CALENDAR_ENCRYPTION_KEY`. A daily plan contains the Discord user ID as its storage key and an encrypted snapshot of assignment identifiers, titles, courses, due dates, reminder time and delivery status. It does not store a calendar feed URL in the plan. Completed-assignment identifiers are stored separately. `/disconnect` removes the connected calendars, completed identifiers, and daily plan. The data directory is excluded from Git; if `CALENDAR_DATA_DIR` points elsewhere, keep that directory private and outside version control.
+
+To prevent duplicate DMs after a restart, delivery is recorded as attempted before contacting Discord. A crash during that short interval can result in a missed reminder; `/daily-plan view` reports an unknown delivery status rather than retrying. Run only one bot process against a data directory: the JSON store does not coordinate concurrent processes.
+
+## Release notes
+
+### v2.1 (upcoming)
+
+- Added private daily assignment plans with custom Pacific-time DM reminders, persistent storage, replacement, and automatic expiration.
 
 ## Other commands
 

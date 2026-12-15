@@ -18,8 +18,15 @@ import {
   removeSchedule,
   getCompletedAssignments,
   markAssignmentsCompleted,
-  removeCompletedAssignments
+  removeCompletedAssignments,
+  removeDailyPlan
 } from "../services/calendarStore.js";
+
+import {
+  handleDailyPlanCommand,
+  handleDailyPlanComponent,
+  invalidateDailyPlanSelection
+} from "../services/dailyPlanInteraction.js";
 
 import {
   validateFeedURL,
@@ -132,6 +139,11 @@ const event = {
     if (interaction.isChatInputCommand()) {
       const command = interaction.commandName;
 
+      if (command === "daily-plan") {
+        await handleDailyPlanCommand(interaction);
+        return;
+      }
+
       if (command === "ping") {
         await interaction.reply(
           "Heya! Calendeers is online!"
@@ -170,17 +182,27 @@ const event = {
       }
 
       if (command === "disconnect") {
-        const removedCalendar = removeCalendar(interaction.user.id);
-        const removedSchedule = removeSchedule(interaction.user.id);
-        removeCompletedAssignments(interaction.user.id);
-        const removed = removedCalendar || removedSchedule;
+        try {
+          invalidateDailyPlanSelection(interaction.user.id);
+          const removedPlan = removeDailyPlan(interaction.user.id);
+          const removedCalendar = removeCalendar(interaction.user.id);
+          const removedSchedule = removeSchedule(interaction.user.id);
+          removeCompletedAssignments(interaction.user.id);
+          const removed = removedCalendar || removedSchedule || removedPlan;
 
-        await interaction.reply({
-          content: removed
-            ? "✅ Your calendars were removed."
-            : "You don't have a connected calendar.",
-          flags: MessageFlags.Ephemeral
-        });
+          await interaction.reply({
+            content: removed
+              ? "✅ Your calendars were removed."
+              : "You don't have a connected calendar.",
+            flags: MessageFlags.Ephemeral
+          });
+        } catch {
+          console.error("Unable to remove connected calendar data.");
+          await interaction.reply({
+            content: "Unable to remove your saved data. Please try again.",
+            flags: MessageFlags.Ephemeral
+          });
+        }
         return;
       }
 
@@ -366,6 +388,12 @@ const event = {
 
         return;
       }
+    }
+
+    if ((interaction.isStringSelectMenu() || interaction.isButton?.()) &&
+        /^daily_(?:select|prev|next|save):/.test(interaction.customId)) {
+      await handleDailyPlanComponent(interaction);
+      return;
     }
 
     // Handle "mark as done" picks from the /missing reply.

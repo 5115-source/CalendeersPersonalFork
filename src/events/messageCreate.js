@@ -20,6 +20,7 @@ Shows this help message.
 • Welcome Message - Welcomes new members to the server.
 • Assignment Reminder - Reminds students about upcoming assignments.
 • Missing Assignments - Use \`/missing\` to see past-due assignments you haven't marked done.
+• Daily Planner - Use \`/daily-plan set\`, \`/daily-plan view\`, or \`/daily-plan clear\` for a private daily plan.
 `;
 
     await message.reply(helpMessage);

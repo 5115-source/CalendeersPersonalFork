@@ -16,6 +16,7 @@ function getDataDir() {
 const FILE = () => path.resolve(getDataDir(), "calendar-links.json");
 const SCHEDULE_FILE = () => path.resolve(getDataDir(), "class-schedules.json");
 const COMPLETED_FILE = () => path.resolve(getDataDir(), "completed-assignments.json");
+const DAILY_PLAN_FILE = () => path.resolve(getDataDir(), "daily-plans.json");
 
 function getKey() {
     const hex = process.env.CALENDAR_ENCRYPTION_KEY || "";
@@ -168,4 +169,30 @@ function removeRecord(file, userId) {
 export function getConnectedUserIds() {
     const database = readDatabase(FILE());
     return Object.keys(database);
+}
+
+export function saveDailyPlan(userId, plan) {
+    if (!userId || !plan) throw new Error("userId and plan are required");
+    const database = readDatabase(DAILY_PLAN_FILE());
+    database[userId] = encrypt(JSON.stringify(plan));
+    saveDatabase(DAILY_PLAN_FILE(), database);
+}
+
+export function getDailyPlan(userId) {
+    if (!userId) return null;
+    const record = readDatabase(DAILY_PLAN_FILE())[userId];
+    if (!record) return null;
+    try {
+        return JSON.parse(decrypt(record));
+    } catch {
+        throw new Error("Unable to read saved daily plan");
+    }
+}
+
+export function removeDailyPlan(userId) {
+    return removeRecord(DAILY_PLAN_FILE(), userId);
+}
+
+export function getDailyPlanUserIds() {
+    return Object.keys(readDatabase(DAILY_PLAN_FILE()));
 }
