@@ -52,3 +52,13 @@ Copy `.env-sample` to `.env` and fill in:
 - `CALENDAR_ENCRYPTION_KEY` — 64 hex characters used to encrypt saved calendar links. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 
 Then run `npm install` and `npm start`. Run the tests with `npm test`.
+
+## Software bill of materials (SBOM)
+
+Only the newest SBOM matches the current dependencies. The older files are kept as a record of earlier versions.
+
+- `sbom-v2.1.cyclonedx.json`: v2.1, the latest. CycloneDX 1.5, generated with `npm sbom --sbom-format cyclonedx --sbom-type application`.
+- `sbom-v2.cyclonedx.json`: v2.0.0 (previous release). CycloneDX 1.5.
+- `sbom.json`: the first SBOM, made with Syft on 2026-11-18, before v2.0.0. It lists the production npm packages, the GitHub Actions used at that time, and one binary (windows-kill).
+
+When the dependencies change for a new release, add a new `sbom-v<version>.cyclonedx.json` file instead of replacing an older one.
