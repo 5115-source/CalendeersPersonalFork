@@ -32,6 +32,61 @@ export function formatUpcomingEvents(events, heading) {
   return `🦌 **${heading}**\n\n` + lines.join("\n\n");
 }
 
+// Limit assignment replies to one Discord message while preserving the
+// number of assignments omitted from the preview.
+export function formatUpcomingAssignments(events, heading, outputFormat = "due-date") {
+  if (outputFormat !== "due-date" && outputFormat !== "by-class") {
+    throw new RangeError("Invalid output format");
+  }
+
+  const sorted = [...events].sort((a, b) => a.start - b.start);
+  const sections = [];
+
+  if (outputFormat === "due-date") {
+    sections.push({ header: "", items: sorted });
+  } else {
+    const groups = new Map();
+    for (const item of sorted) {
+      const name = item.courseName?.trim() || "Other / Unassigned";
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(item);
+    }
+    const names = [...groups.keys()].sort((a, b) =>
+      a === "Other / Unassigned" ? 1 :
+        b === "Other / Unassigned" ? -1 : a.localeCompare(b)
+    );
+    for (const name of names) {
+      sections.push({ header: `🎓 **${safeText(name, 60)}**`, items: groups.get(name) });
+    }
+  }
+
+  let content = `🦌 **${heading}**\n\n`;
+  let shown = 0;
+
+  for (const { header, items } of sections) {
+    for (const item of items) {
+      const block = `📚 **${safeText(item.title)}**\n` +
+        (outputFormat === "due-date" && item.courseName
+          ? `🎓 ${safeText(item.courseName, 60)}\n` : "") +
+        `🕒 ${formatEventDate(item.start, item.allDay)}` +
+        (item.location ? `\n📍 ${safeText(item.location, 60)}` : "");
+      const prefix = (header && item === items[0] ? header + "\n" : "") +
+        (shown ? "\n\n" : "");
+      const omitted = events.length - shown;
+      const more = omitted > 1 ? `\n\n…and ${omitted} more` : "";
+
+      if (content.length + prefix.length + block.length + more.length > MAX_MESSAGE_LENGTH) {
+        return content.trimEnd() + `\n\n…and ${omitted} more`;
+      }
+
+      content += prefix + block;
+      shown += 1;
+    }
+  }
+
+  return content.trimEnd();
+}
+
 export function formatMissingAssignments(assignments, lookbackDays, now = Date.now()) {
   let content =
     `⚠️ **You have ${assignments.length} missing ` +

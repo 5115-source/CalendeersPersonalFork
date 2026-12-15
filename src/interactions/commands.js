@@ -4,48 +4,45 @@ import {
 } from "discord.js";
 import {
   getCalendar, removeCalendar, getSchedule, removeSchedule,
-  getCompletedAssignments, getCompletedAssignmentTimes, removeCompletedAssignments, removeDailyPlan
+  getCompletedAssignments, getCompletedAssignmentTimes, removeCompletedAssignments
 } from "../services/calendarStore.js";
-import { invalidateDailyPlanSelection } from "../services/dailyPlanInteraction.js";
 import {
   getUpcomingEvents, getMissingAssignments, getWeeklySummary, CanvasFeedError
 } from "../services/canvasFeed.js";
 import { formatClassSchedule } from "../services/classSchedule.js";
 import {
-  safeText, formatUpcomingEvents, formatMissingAssignments, formatWeeklySummary,
-  buildMarkDoneMenu
+  safeText, formatUpcomingEvents, formatUpcomingAssignments,
+  formatMissingAssignments, formatWeeklySummary, buildMarkDoneMenu
 } from "./formatters.js";
 
 function canvasErrorMessage(error, fallback) {
   return error instanceof CanvasFeedError ? error.message : fallback;
 }
 
-const helpText = [
+export async function handleHelp(interaction) {
+  await interaction.reply({
+    content: [
       "**Calendeers Help**",
-      "Start with `/connect`: enter your Canvas Calendar Feed URL and upload your Register.UW class schedule `.ics` file.",
+      "Start with `/connect`: enter your Canvas Calendar Feed URL and upload your Register.UW class schedule `.ics` file. Run it again to replace them.",
       "",
       "**Commands**",
       "• `/help` — Show this guide.",
-      "• `/connect` — Link or replace your Canvas feed and Register.UW class schedule.",
-      "• `/classes` — View your classes, meeting days, times, and locations.",
-      "• `/schedule` — View upcoming Canvas calendar events, including assignments.",
-      "• `/upcoming-assignments number-of-days:<1-30> [course:<name>]` — View assignments and quizzes due in the next 1-30 days; optionally filter by course.",
-      "• `/missing [days:<1-120>]` — View past-due Canvas assignments (14 days by default). Use the menu to mark submitted assignments as done; the feed cannot verify submission status.",
-      "• `/weekly-summary` — See work marked done in the past week, past-due work not marked done, and assignments due in the next week.",
+      "• `/connect` — Link or replace both calendars.",
+      "• `/classes` — View saved classes, meeting days, times, and locations.",
+      "• `/schedule` — View upcoming Canvas events, including assignments and other events.",
+      "• `/upcoming-assignments number-of-days:<1-30> [course:<name>] [output-format:<due-date|by-class>]` — Show assignments and quizzes only. `due-date` (default) lists soonest first; `by-class` groups by course, then due date. Unknown courses appear under Other / Unassigned.",
+      "• `/missing [days:<1-120>]` — Show past-due assignments (14 days by default). Use the menu to mark submitted assignments as done; Canvas feeds cannot confirm submissions.",
+      "• `/weekly-summary` — See work marked done this past week, work due last week not marked done, and assignments due in the next 7 days.",
       "• `/daily-plan set time:18:45` — Choose up to five assignments due in the next 30 days and press Save plan. Enter a future time today in Pacific Time (24-hour clock); enable DMs for your reminder.",
       "• `/daily-plan view` — View your plan and reminder status.",
       "• `/daily-plan clear` — Remove your plan and cancel its pending reminder.",
       "• `/disconnect` — Remove your linked calendars, saved completion marks, and daily plan.",
       "• `/ping` — Check whether Calendeers is online.",
-      "• `/status` — Check your calendar connection status.",
-      "• `/privacy` — Learn how your data is handled.",
+      "• `/status` — Check which calendars are connected.",
+      "• `/privacy` — Learn how saved data is handled.",
       "",
-      "Calendeers also sends daily assignment reminders and welcomes new server members."
-    ].join("\n");
-
-export async function handleHelp(interaction) {
-  await interaction.reply({
-    content: helpText,
+      "A daily check posts daily assignment reminders for work due in 1 or 3 days in the configured channel."
+    ].join("\n"),
     flags: MessageFlags.Ephemeral
   });
 }
@@ -86,12 +83,10 @@ export async function handleConnect(interaction) {
 }
 
 export async function handleDisconnect(interaction) {
-  invalidateDailyPlanSelection(interaction.user.id);
-  const removedPlan = removeDailyPlan(interaction.user.id);
   const removedCalendar = removeCalendar(interaction.user.id);
   const removedSchedule = removeSchedule(interaction.user.id);
   removeCompletedAssignments(interaction.user.id);
-  const removed = removedCalendar || removedSchedule || removedPlan;
+  const removed = removedCalendar || removedSchedule;
 
   await interaction.reply({
     content: removed
@@ -144,7 +139,8 @@ export async function handleUpcomingAssignments(interaction) {
 
   try {
     const numberOfDays = interaction.options.getInteger("number-of-days");
-    const course = interaction.options.getString("course")?.trim() || null;
+    const courseInput = interaction.options.getString("course");
+    const outputFormat = interaction.options.getString("output-format") ?? "due-date";
 
     if (!Number.isInteger(numberOfDays) ||
         numberOfDays < 1 ||
@@ -152,6 +148,19 @@ export async function handleUpcomingAssignments(interaction) {
       await interaction.editReply("Please enter a number between 1 and 30.");
       return;
     }
+
+    if (outputFormat !== "due-date" && outputFormat !== "by-class") {
+      await interaction.editReply("Please choose a valid output format: due-date or by-class.");
+      return;
+    }
+
+    if (courseInput !== null && courseInput !== undefined &&
+        (typeof courseInput !== "string" ||
+         !courseInput.trim() || courseInput.length > 100)) {
+      await interaction.editReply("Please enter a course name between 1 and 100 characters.");
+      return;
+    }
+    const course = courseInput?.trim() || null;
 
     const url = getCalendar(interaction.user.id);
 
@@ -175,11 +184,12 @@ export async function handleUpcomingAssignments(interaction) {
     }
 
     await interaction.editReply({
-      content: formatUpcomingEvents(
+      content: formatUpcomingAssignments(
         events,
         `Your Upcoming Assignments (Next ${numberOfDays} Days` +
         (course ? `, ${safeText(course, 60)}` : "") +
-        `)`
+        `)`,
+        outputFormat
       ),
       allowedMentions: { parse: [] }
     });
@@ -310,11 +320,11 @@ export async function handlePrivacy(interaction) {
     content: [
       "**Privacy Information**",
       "",
-      "Your Canvas calendar link, class schedule, and daily plan are encrypted when stored.",
+      "Your Canvas calendar link and class schedule are encrypted when stored.",
       "Your completed assignment IDs are also saved, but are not encrypted.",
       "Your data is used to show classes, assignments, and reminders.",
       "",
-      "Use `/disconnect` to remove your saved calendars, class schedule, completion marks, and daily plan."
+      "Use `/disconnect` to remove your saved calendars, class schedule, and completion marks."
     ].join("\n"),
     flags: MessageFlags.Ephemeral
   });
