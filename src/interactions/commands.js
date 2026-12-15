@@ -36,6 +36,7 @@ export async function handleHelp(interaction) {
       "• `/disconnect` — Remove your linked calendars and saved completion marks.",
       "• `/ping` — Check whether Calendeers is online.",
       "• `/status` — Check your calendar connection status.",
+      "• `/privacy` — Learn how your data is handled.",
       "",
       "Calendeers also sends daily assignment reminders and welcomes new server members."
     ].join("\n"),
@@ -292,6 +293,20 @@ export async function handleStatus(interaction) {
       `Class Schedule: ${schedule ? "✅ Connected" : "❌ Not connected"}`,
       "",
       "Use `/connect` to update your calendars."
+    ].join("\n"),
+    flags: MessageFlags.Ephemeral
+  });
+}
+export async function handlePrivacy(interaction) {
+  await interaction.reply({
+    content: [
+      "**Privacy Information**",
+      "",
+      "Your Canvas calendar link and class schedule are encrypted when stored.",
+      "Your completed assignment IDs are also saved, but are not encrypted.",
+      "Your data is used to show classes, assignments, and reminders.",
+      "",
+      "Use `/disconnect` to remove your saved calendars, class schedule, and completion marks."
     ].join("\n"),
     flags: MessageFlags.Ephemeral
   });
