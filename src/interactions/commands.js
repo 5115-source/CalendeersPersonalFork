@@ -4,9 +4,8 @@ import {
 } from "discord.js";
 import {
   getCalendar, removeCalendar, getSchedule, removeSchedule,
-  getCompletedAssignments, getCompletedAssignmentTimes, removeCompletedAssignments, removeDailyPlan
+  getCompletedAssignments, getCompletedAssignmentTimes, removeCompletedAssignments
 } from "../services/calendarStore.js";
-import { invalidateDailyPlanSelection } from "../services/dailyPlanInteraction.js";
 import {
   getUpcomingEvents, getMissingAssignments, getWeeklySummary, CanvasFeedError
 } from "../services/canvasFeed.js";
@@ -20,18 +19,20 @@ function canvasErrorMessage(error, fallback) {
   return error instanceof CanvasFeedError ? error.message : fallback;
 }
 
-const helpText = [
+export async function handleHelp(interaction) {
+  await interaction.reply({
+    content: [
       "**Calendeers Help**",
       "Start with `/connect`: enter your Canvas Calendar Feed URL and upload your Register.UW class schedule `.ics` file. Run it again to replace them.",
       "",
       "**Commands**",
       "• `/help` — Show this guide.",
-      "• `/connect` — Link or replace your Canvas feed and Register.UW class schedule.",
-      "• `/classes` — View your classes, meeting days, times, and locations.",
-      "• `/schedule` — View upcoming Canvas calendar events, including assignments.",
-      "• `/upcoming-assignments number-of-days:<1-30> [course:<name>]` — View assignments and quizzes due in the next 1-30 days; optionally filter by course.",
-      "• `/missing [days:<1-120>]` — View past-due Canvas assignments (14 days by default). Use the menu to mark submitted assignments as done; the feed cannot verify submission status.",
-      "• `/weekly-summary` — See work marked done in the past week, past-due work not marked done, and assignments due in the next week.",
+      "• `/connect` — Link or replace both calendars.",
+      "• `/classes` — View saved classes, meeting days, times, and locations.",
+      "• `/schedule` — View upcoming Canvas events, including assignments and other events.",
+      "• `/upcoming-assignments number-of-days:<1-30> [course:<name>] [output-format:<due-date|by-class>]` — Show assignments and quizzes only. `due-date` (default) lists soonest first; `by-class` groups by course, then due date. Unknown courses appear under Other / Unassigned.",
+      "• `/missing [days:<1-120>]` — Show past-due assignments (14 days by default). Use the menu to mark submitted assignments as done; Canvas feeds cannot confirm submissions.",
+      "• `/weekly-summary` — See work marked done this past week, work due last week not marked done, and assignments due in the next 7 days.",
       "• `/daily-plan set time:18:45` — Choose up to five assignments due in the next 30 days and press Save plan. Enter a future time today in Pacific Time (24-hour clock); enable DMs for your reminder.",
       "• `/daily-plan view` — View your plan and reminder status.",
       "• `/daily-plan clear` — Remove your plan and cancel its pending reminder.",
@@ -82,12 +83,10 @@ export async function handleConnect(interaction) {
 }
 
 export async function handleDisconnect(interaction) {
-  invalidateDailyPlanSelection(interaction.user.id);
-  const removedPlan = removeDailyPlan(interaction.user.id);
   const removedCalendar = removeCalendar(interaction.user.id);
   const removedSchedule = removeSchedule(interaction.user.id);
   removeCompletedAssignments(interaction.user.id);
-  const removed = removedCalendar || removedSchedule || removedPlan;
+  const removed = removedCalendar || removedSchedule;
 
   await interaction.reply({
     content: removed
@@ -321,11 +320,11 @@ export async function handlePrivacy(interaction) {
     content: [
       "**Privacy Information**",
       "",
-      "Your Canvas calendar link, class schedule, and daily plan are encrypted when stored.",
+      "Your Canvas calendar link and class schedule are encrypted when stored.",
       "Your completed assignment IDs are also saved, but are not encrypted.",
       "Your data is used to show classes, assignments, and reminders.",
       "",
-      "Use `/disconnect` to remove your saved calendars, class schedule, completion marks, and daily plan."
+      "Use `/disconnect` to remove your saved calendars, class schedule, and completion marks."
     ].join("\n"),
     flags: MessageFlags.Ephemeral
   });
