@@ -1,5 +1,5 @@
 import { Client, GatewayIntentBits, Partials, Collection } from "discord.js";
-import { loadEvents } from "./helpers";
+import { loadEvents, registerErrorHandlers } from "./helpers";
 import path from "path";
 
 const TOKEN = process.env.TOKEN;
@@ -16,5 +16,6 @@ const client = new Client({
 client.events = new Collection();
 
 loadEvents(client, path.join(__dirname, "events"));
+registerErrorHandlers(client);
 
 client.login(TOKEN);

@@ -12,8 +12,9 @@ This bot is currently under development, should be released by end of 2026. Stay
 - `/classes` privately shows all classes from your saved Register.UW schedule, with meeting days, times, locations, and the number of unique classes.
 - `/schedule` shows upcoming calendar events, including assignments.
 - `/disconnect` removes your linked calendars and saved class schedule.
-- `/upcoming-assignments` shows your upcoming assignments (events) for the amount of days specified when running the command
+- `/upcoming-assignments` shows only Canvas assignments and quizzes due within the specified number of days, optionally filtered by course. Class meetings and other calendar events are excluded; `/schedule` still shows all upcoming Canvas events.
 - `/missing [days]` privately lists Canvas assignments that are past due (in the last 14 days by default, up to 120) with a link and how late each one is. Canvas calendar feeds don't include submission status, so use the menu under the list to mark assignments you've already turned in as done and they won't show up again.
+- `/weekly-summary` privately shows a reflection of your week: the assignments you marked done during the past 7 days, anything due last week that still isn't marked done, and what's due in the upcoming 7 days.
 - `/daily-plan set time:HH:MM` privately lists assignments due in the next 30 days. Choose up to five across the menu pages and press **Save plan**. The time is today in Pacific Time, using a 24-hour clock (for example, `/daily-plan set time:18:30`). Saving replaces your previous plan.
 - `/daily-plan view` shows today's saved assignments and reminder status. `/daily-plan clear` removes the plan and cancels its pending reminder.
 
@@ -34,7 +35,10 @@ To prevent duplicate DMs after a restart, delivery is recorded as attempted befo
 ## Other commands
 
 - `/ping` checks whether Calendeers is online.
-- `!help` lists the bot's features.
+- `/help` explains all commands and how to get started.
+- `!help` also shows the command guide.
+- `/status` privately shows your calendar connection status.
+- `/privacy` explains how user data is stored, used, and removed.
 
 ## Setup
 

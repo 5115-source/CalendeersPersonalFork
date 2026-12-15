@@ -51,6 +51,10 @@ const event = {
     for (const guild of client.guilds.cache.values()) {
       const commands = [
         {
+          name: "help",
+          description: "Learn how to use Calendeers and its commands"
+        },
+        {
           name: "connect",
           description: "Connect your Canvas calendar and Register.UW class schedule"
         },
@@ -69,6 +73,14 @@ const event = {
         {
           name: "ping",
           description: "Check whether Calendeers is online"
+        },
+                {
+          name: "status",
+          description: "Check your calendar connection status"
+        },
+        {
+          name: "privacy",
+          description: "Learn how your data is handled"
         },
         {
           name: "upcoming-assignments",
@@ -118,12 +130,16 @@ const event = {
               }
           ]
         },
+        {
+          name: "weekly-summary",
+          description: "Reflect on your past week and preview your upcoming week of assignments"
+        },
 
       ];
 
-      for (const command of commands) {
-        await guild.commands.create(command);
-      }
+      // set() replaces the guild's full command list, removing any
+      // stale commands left over from older versions of the bot.
+      await guild.commands.set(commands);
 
       console.log(`Registered ${commands.map(command => `/${command.name}`).join(", ")} in ${guild.name}`);
     }

@@ -1,3 +1,5 @@
+import { helpText } from "../interactions/commands.js";
+
 const event = {
   name: "messageCreate",
 
@@ -8,22 +10,7 @@ const event = {
     // Only respond to the help command
     if (message.content.toLowerCase() !== "!help") return;
 
-    const helpMessage = `
-📚 **Calendeers Bot Help**
-
-Here are the available commands:
-
-🔹 **!help**
-Shows this help message.
-
-📌 **Other Features**
-• Welcome Message - Welcomes new members to the server.
-• Assignment Reminder - Reminds students about upcoming assignments.
-• Missing Assignments - Use \`/missing\` to see past-due assignments you haven't marked done.
-• Daily Planner - Use \`/daily-plan set\`, \`/daily-plan view\`, or \`/daily-plan clear\` for a private daily plan.
-`;
-
-    await message.reply(helpMessage);
+    await message.reply(helpText);
   },
 };
 

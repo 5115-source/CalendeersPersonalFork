@@ -111,17 +111,16 @@ function normalizeCourse(value) {
 export async function getUpcomingEvents(
     feedURL,
     { excludeAssignments = false,
+      assignmentsOnly = false,
       tomorrowOnly = false,
       numberOfDays = 14,
       now = new Date(),
       course = null,
-      assignmentsOnly = false,
-      completedIds = [],
+      completedIds = null,
     } = {}
 ) {
-        const calendar = await fetchMissingAssignmentsCalendar(feedURL);
+    const calendar = await fetchMissingAssignmentsCalendar(feedURL);
 
-    
     if (!Number.isInteger(numberOfDays) || numberOfDays < 1) {
         throw new Error("numberOfDays must be a positive integer");
     }
@@ -132,25 +131,19 @@ export async function getUpcomingEvents(
     const tomorrowDateKey = tomorrowOnly ? getTomorrowDateKey(now) : null;
     const courseFilter = course ? normalizeCourse(course) : null;
     const upcoming = [];
-    const completed = new Set(completedIds);
+    const completed = completedIds === null ? null : new Set(completedIds);
 
     for (const event of Object.values(calendar)) {
         if (event.type !== "VEVENT" || !event.start) continue;
 
-        const title = String(event.summary || "");
-        const eventURL = String(event.url || "");
         const uid = String(event.uid || "");
-        const isAssignment =
-            /^assignment\s*:/i.test(title) ||
-            /\/(?:assignments|quizzes)\//i.test(eventURL) ||
-            /^event-(?:assignment|sub-assignment|quiz)(?:-|$)/i.test(uid) ||
-            /#(?:assignment|assignment_override|sub_assignment|quiz)_\d+/i.test(eventURL);
-
-        if (excludeAssignments && isAssignment) continue;
-        if (assignmentsOnly && (!isAssignmentEvent(event) || !uid || completed.has(uid))) continue;
+        const isAssignment = isAssignmentEvent(event);
+        if ((assignmentsOnly && !isAssignment) ||
+            (excludeAssignments && isAssignment)) continue;
+        if (assignmentsOnly && completed && (!uid || completed.has(uid))) continue;
 
         const occurrences = event.rrule ? ical.expandRecurringEvent(event, {
-            from: assignmentsOnly ? new Date(now.getTime() - 86400000) : now,
+            from: assignmentsOnly && completed ? new Date(now.getTime() - 86400000) : now,
             to: end
         }) : [event];
 
@@ -159,7 +152,7 @@ export async function getUpcomingEvents(
             const timestamp = new Date(start).getTime();
 
             const allDay = Boolean(occurrence.isFullDay || start.dateOnly);
-            const isTodayAllDay = assignmentsOnly && allDay &&
+            const isTodayAllDay = assignmentsOnly && completed && allDay &&
                 getDateKey(new Date(timestamp), "UTC") ===
                 getDateKey(now, "America/Los_Angeles");
             if ((!isTodayAllDay && timestamp < now.getTime()) || timestamp > end.getTime()) continue;
@@ -182,20 +175,20 @@ export async function getUpcomingEvents(
             }
 
             const item = {
-                title: stripCourseName(assignmentsOnly
+                title: stripCourseName(assignmentsOnly && completed
                     ? summary.replace(/^assignment\s*:\s*/i, "") : summary) || "Untitled event",
+                type: isAssignment ? "assignment" : "event",
                 courseName,
                 location: occurrence.location || event.location || "",
                 start: timestamp,
                 allDay
             };
-            if (assignmentsOnly) item.id = uid;
+            if (assignmentsOnly && completed) item.id = uid;
             upcoming.push(item);
         }
     }
 
-            const sorted = upcoming.sort((a, b) => a.start - b.start);
-    return sorted;
+    return upcoming.sort((a, b) => a.start - b.start);
 }
 
 // --- Missing assignments ---
@@ -257,20 +250,19 @@ async function fetchMissingAssignmentsCalendar(feedURL) {
     }
 }
 
-// function isAssignmentEvent(event) {
-//     const title = String(event.summary || "");
-//     const eventURL = String(event.url || "");
+// node-ical parses "URL;VALUE=URI:..." (the form real Canvas feeds use) into
+// { params, val } rather than a plain string.
+function getEventURL(event) {
+    const value = event.url;
+    return String((typeof value === "object" && value ? value.val : value) || "");
+}
 
-//     return (
-//         /^assignment\s*:/i.test(title) ||
-//         /\/(?:assignments|quizzes)\//i.test(eventURL)
-//     );
-// }
-
-
-    function isAssignmentEvent(event) {
+// Canvas feeds contain both assignments and ordinary calendar events.
+// Prefer Canvas assignment markers over course names or due dates, which
+// can also appear on class meetings and other events.
+function isAssignmentEvent(event) {
     const title = String(event.summary || "");
-    const url = String(event.url || "");
+    const url = getEventURL(event);
     const description = String(event.description || "");
     const uid = String(event.uid || "");
 
@@ -278,17 +270,33 @@ async function fetchMissingAssignmentsCalendar(feedURL) {
         /^assignment\s*:/i.test(title) ||
         /\/(?:assignments|quizzes)\//i.test(url) ||
         /\/(?:assignments|quizzes)\//i.test(description) ||
+        /#(?:assignment|assignment_override|sub_assignment|quiz)_\d+/i.test(url) ||
         /(?:^|[-_])(?:assignment|quiz|sub-assignment)(?:[-_@.]|$)/i.test(uid)
     );
-    }
+}
 
 // Only link back to Canvas itself, never to an arbitrary URL from the feed.
+// A real feed points at the calendar page
+// (calendar?include_contexts=course_<c>#assignment_<a>), so turn that into a
+// direct link to the assignment.
 function getCanvasURL(event) {
     try {
-        const url = new URL(String(event.url || ""));
-        return url.protocol === "https:" && url.hostname === "canvas.uw.edu"
-            ? url.toString()
-            : "";
+        const url = new URL(getEventURL(event));
+        if (url.protocol !== "https:" || url.hostname !== "canvas.uw.edu") {
+            return "";
+        }
+
+        // A port or credentials mean this is not a normal Canvas link.
+        if (url.port || url.username || url.password) {
+            return "";
+        }
+
+        const course = /^course_(\d+)$/.exec(url.searchParams.get("include_contexts") || "")?.[1];
+        const assignment = /^#assignment_(\d+)$/.exec(url.hash)?.[1];
+
+        return course && assignment
+            ? `https://canvas.uw.edu/courses/${course}/assignments/${assignment}`
+            : url.toString();
     } catch {
         return "";
     }
@@ -339,6 +347,86 @@ export function findMissingAssignments(
 export async function getMissingAssignments(feedURL, options = {}) {
     const calendar = await fetchMissingAssignmentsCalendar(feedURL);
     return findMissingAssignments(calendar, options);
+}
+
+// --- Weekly summary ---
+
+/**
+ * Bucket the user's Canvas assignments for a weekly reflection:
+ * - completed: flagged done by the user during the past `weekDays` days
+ *   (flag times come from the /missing mark-done menu),
+ * - missing: due in the past week but never flagged done,
+ * - upcoming: due within the next `weekDays` days and not flagged done.
+ */
+export function findWeeklySummary(
+    calendar,
+    { now = new Date(), completedTimes = {}, weekDays = 7 } = {}
+) {
+    if (!Number.isInteger(weekDays) || weekDays < 1) {
+        throw new Error("weekDays must be a positive integer");
+    }
+
+    const weekMs = weekDays * 86400000;
+    const weekStart = now.getTime() - weekMs;
+    const weekEnd = now.getTime() + weekMs;
+    const completedIds = new Set(Object.keys(completedTimes));
+
+    const completed = [];
+    const missing = [];
+    const upcoming = [];
+
+    for (const event of Object.values(calendar)) {
+        if (event.type !== "VEVENT" || !event.start) continue;
+        if (!isAssignmentEvent(event)) continue;
+
+        const id = String(event.uid || "");
+        if (!id) continue;
+
+        const due = new Date(event.start).getTime();
+        if (Number.isNaN(due)) continue;
+
+        const summary = String(event.summary || "");
+        const allDay = Boolean(event.start.dateOnly);
+        const item = {
+            id,
+            title: stripCourseName(summary.replace(/^assignment\s*:\s*/i, ""))
+                || "Untitled assignment",
+            courseName: getCourseName(summary),
+            url: getCanvasURL(event),
+            due,
+            allDay
+        };
+
+        if (completedIds.has(id)) {
+            const flaggedAt = completedTimes[id];
+            if (flaggedAt >= weekStart && flaggedAt <= now.getTime()) {
+                completed.push(item);
+            }
+            continue;
+        }
+
+        // An all-day assignment is not missing until that whole day is over.
+        const deadline = allDay ? due + 86400000 : due;
+
+        if (deadline < now.getTime() && deadline >= weekStart) {
+            missing.push(item);
+        } else if (deadline >= now.getTime() && due <= weekEnd) {
+            upcoming.push(item);
+        }
+    }
+
+    const byDue = (a, b) => a.due - b.due;
+
+    return {
+        completed: completed.sort(byDue),
+        missing: missing.sort(byDue),
+        upcoming: upcoming.sort(byDue)
+    };
+}
+
+export async function getWeeklySummary(feedURL, options = {}) {
+    const calendar = await fetchMissingAssignmentsCalendar(feedURL);
+    return findWeeklySummary(calendar, options);
 }
 
 
