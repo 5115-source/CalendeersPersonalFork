@@ -140,6 +140,14 @@ describe("Calendeers Slash Command Smoke Tests", function () {
             expect(reply.content).to.include("14 days");
             expect(reply.content).to.include("mark submitted assignments as done");
             expect(reply.content).to.include("daily assignment reminders");
+            expect(reply.content).to.include("/daily-plan set time:18:45");
+            expect(reply.content).to.include("/daily-plan view");
+            expect(reply.content).to.include("/daily-plan clear");
+            expect(reply.content).to.include("up to five");
+            expect(reply.content).to.include("Pacific Time");
+            expect(reply.content).to.include("enable DMs");
+            expect(reply.content).to.include("not marked done");
+            expect(reply.content.length).to.be.at.most(2000);
         });
     });
 
