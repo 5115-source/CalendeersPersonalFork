@@ -353,6 +353,7 @@ describe("interaction routing and handlers", () => {
 
     expect(request.response.content).to.include("Privacy Information");
     expect(request.response.content).to.include("encrypted when stored");
+    expect(request.response.content).to.include("daily plan");
     expect(request.response.content).to.include("not encrypted");
     expect(request.response.content).to.include("/disconnect");
     expect(request.response.flags).to.equal(MessageFlags.Ephemeral);

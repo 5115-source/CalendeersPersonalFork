@@ -4,6 +4,7 @@ import {
   handleStatus, handlePrivacy
 } from "../interactions/commands.js";
 import { handleMarkDone, handleConnectSubmit } from "../interactions/components.js";
+import { handleDailyPlanCommand, handleDailyPlanComponent } from "../services/dailyPlanInteraction.js";
 import { MessageFlags } from "discord.js";
 
 export {
@@ -19,6 +20,7 @@ const commands = new Map([
   ["upcoming-assignments", handleUpcomingAssignments],
   ["missing", handleMissing],
   ["weekly-summary", handleWeeklySummary],
+  ["daily-plan", handleDailyPlanCommand],
   ["classes", handleClasses],
   ["status", handleStatus],
   ["privacy", handlePrivacy]
@@ -28,8 +30,6 @@ const event = {
   name: "interactionCreate",
 
   async execute(interaction) {
-    // One handler error must not take the whole bot down, so catch here
-    // and tell the user instead of letting the rejection escape.
     try {
       if (interaction.isChatInputCommand()) {
         const handler = commands.get(interaction.commandName);
@@ -37,6 +37,12 @@ const event = {
           await handler(interaction);
           return;
         }
+      }
+
+      if ((interaction.isStringSelectMenu() || interaction.isButton?.()) &&
+          /^daily_(?:select|prev|next|save):/.test(interaction.customId)) {
+        await handleDailyPlanComponent(interaction);
+        return;
       }
 
       if (
@@ -64,7 +70,6 @@ const ERROR_MESSAGE =
   "Something went wrong while running that command. Please try again.";
 
 async function sendErrorReply(interaction) {
-  // The reply can fail too (expired interaction, etc.); log and move on.
   try {
     if (interaction.deferred && !interaction.replied) {
       await interaction.editReply({ content: ERROR_MESSAGE });

@@ -1,7 +1,11 @@
 import { expect } from "chai";
 import { MessageFlags } from "discord.js";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import readyEvent from "../../src/events/ready.js";
 import event from "../../src/events/interactionCreate.js";
+import messageEvent from "../../src/events/messageCreate.js";
 import {
     getCompletedAssignments,
     removeCompletedAssignments
@@ -79,16 +83,25 @@ describe("Client Ready Event", function () {
             users: { cache: new Map() }
         };
         const originalSetTimeout = globalThis.setTimeout;
+        const originalSetInterval = globalThis.setInterval;
+        const previousDataDir = process.env.CALENDAR_DATA_DIR;
+        const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "calendeers-ready-"));
+        process.env.CALENDAR_DATA_DIR = dataDir;
         globalThis.setTimeout = () => 0;
+        globalThis.setInterval = () => 0;
         try {
             await readyEvent.execute(client);
         } finally {
             globalThis.setTimeout = originalSetTimeout;
+            globalThis.setInterval = originalSetInterval;
+            if (previousDataDir === undefined) delete process.env.CALENDAR_DATA_DIR;
+            else process.env.CALENDAR_DATA_DIR = previousDataDir;
+            fs.rmSync(dataDir, { recursive: true, force: true });
         }
 
         expect(registered.map(command => command.name)).to.have.members([
             "help", "connect", "schedule", "classes", "disconnect",
-            "ping", "status", "upcoming-assignments", "missing", "weekly-summary", "privacy"
+            "ping", "status", "upcoming-assignments", "missing", "weekly-summary", "privacy", "daily-plan"
         ]);
         expect(registered.find(command => command.name === "help").description)
             .to.include("commands");
@@ -118,7 +131,7 @@ describe("Calendeers Slash Command Smoke Tests", function () {
             for (const name of [
                 "help", "connect", "classes", "schedule",
                 "upcoming-assignments", "missing", "weekly-summary",
-                "disconnect", "ping", "status", "privacy"
+                "disconnect", "ping", "status", "privacy", "daily-plan"
             ]) {
                 expect(reply.content).to.include(`/${name}`);
             }
@@ -127,6 +140,19 @@ describe("Calendeers Slash Command Smoke Tests", function () {
             expect(reply.content).to.include("14 days");
             expect(reply.content).to.include("mark submitted assignments as done");
             expect(reply.content).to.include("daily assignment reminders");
+        });
+    });
+
+    describe("!help", function () {
+        it("includes the planner and incoming slash commands", async function () {
+            let reply;
+            await messageEvent.execute({
+                author: { bot: false }, content: "!help",
+                reply: async value => { reply = value; }
+            });
+            expect(reply).to.include("/daily-plan");
+            expect(reply).to.include("/weekly-summary");
+            expect(reply).to.include("/privacy");
         });
     });
 

@@ -1,4 +1,5 @@
 import { sendAssignmentReminders } from "../services/reminderJob.js";
+import { sendDailyPlanReminders } from "../services/dailyPlan.js";
 
 
 /**
@@ -103,6 +104,19 @@ const event = {
           ]
         },
         {
+          name: "daily-plan",
+          description: "Plan today's assignments and a private reminder",
+          options: [
+            {
+              name: "set", description: "Select assignments and a Pacific reminder time", type: 1,
+              options: [{ name: "time", description: "Reminder time today in Pacific time (HH:MM)",
+                type: 3, required: true, min_length: 5, max_length: 5 }]
+            },
+            { name: "view", description: "View your current plan and reminder status", type: 1 },
+            { name: "clear", description: "Remove your plan and cancel its reminder", type: 1 }
+          ]
+        },
+        {
           name: "missing",
           description: "View past-due Canvas assignments you haven't marked done",
           options: [
@@ -131,6 +145,13 @@ const event = {
     }
     // Start automatic daily assignment reminders
     scheduleDailyReminders(client);
+    const checkDailyPlans = () => {
+      sendDailyPlanReminders(client).catch(() => {
+        console.error("Daily planner reminder job failed.");
+      });
+    };
+    checkDailyPlans();
+    setInterval(checkDailyPlans, 30 * 1000);
   },
 };
 
