@@ -20,20 +20,21 @@ function canvasErrorMessage(error, fallback) {
   return error instanceof CanvasFeedError ? error.message : fallback;
 }
 
-export const helpText = [
+const helpText = [
       "**Calendeers Help**",
       "Start with `/connect`: enter your Canvas Calendar Feed URL and upload your Register.UW class schedule `.ics` file.",
       "",
       "**Commands**",
       "• `/help` — Show this guide.",
-      "• `!help` — Show this guide in the channel.",
       "• `/connect` — Link or replace your Canvas feed and Register.UW class schedule.",
       "• `/classes` — View your classes, meeting days, times, and locations.",
       "• `/schedule` — View upcoming Canvas calendar events, including assignments.",
       "• `/upcoming-assignments number-of-days:<1-30> [course:<name>]` — View assignments and quizzes due in the next 1-30 days; optionally filter by course.",
       "• `/missing [days:<1-120>]` — View past-due Canvas assignments (14 days by default). Use the menu to mark submitted assignments as done; the feed cannot verify submission status.",
-      "• `/weekly-summary` — Reflect on your week: assignments you marked done this past week, ones still unsubmitted, and what's due in the upcoming week.",
-      "• `/daily-plan set time:HH:MM` — Choose assignments and a reminder time today in Pacific Time; use `/daily-plan view` or `/daily-plan clear` to view or remove it.",
+      "• `/weekly-summary` — See work marked done in the past week, past-due work not marked done, and assignments due in the next week.",
+      "• `/daily-plan set time:18:45` — Choose up to five assignments due in the next 30 days and press Save plan. Enter a future time today in Pacific Time (24-hour clock); enable DMs for your reminder.",
+      "• `/daily-plan view` — View your plan and reminder status.",
+      "• `/daily-plan clear` — Remove your plan and cancel its pending reminder.",
       "• `/disconnect` — Remove your linked calendars, saved completion marks, and daily plan.",
       "• `/ping` — Check whether Calendeers is online.",
       "• `/status` — Check your calendar connection status.",

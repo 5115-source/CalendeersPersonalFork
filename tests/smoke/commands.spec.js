@@ -5,7 +5,6 @@ import os from "node:os";
 import path from "node:path";
 import readyEvent from "../../src/events/ready.js";
 import event from "../../src/events/interactionCreate.js";
-import messageEvent from "../../src/events/messageCreate.js";
 import {
     getCompletedAssignments,
     removeCompletedAssignments
@@ -128,6 +127,7 @@ describe("Calendeers Slash Command Smoke Tests", function () {
             expect(reply.flags).to.equal(MessageFlags.Ephemeral);
             expect(reply.content).to.include("Canvas Calendar Feed URL");
             expect(reply.content).to.include("Register.UW");
+            expect(reply.content).to.not.include("!help");
             for (const name of [
                 "help", "connect", "classes", "schedule",
                 "upcoming-assignments", "missing", "weekly-summary",
@@ -140,19 +140,14 @@ describe("Calendeers Slash Command Smoke Tests", function () {
             expect(reply.content).to.include("14 days");
             expect(reply.content).to.include("mark submitted assignments as done");
             expect(reply.content).to.include("daily assignment reminders");
-        });
-    });
-
-    describe("!help", function () {
-        it("includes the planner and incoming slash commands", async function () {
-            let reply;
-            await messageEvent.execute({
-                author: { bot: false }, content: "!help",
-                reply: async value => { reply = value; }
-            });
-            expect(reply).to.include("/daily-plan");
-            expect(reply).to.include("/weekly-summary");
-            expect(reply).to.include("/privacy");
+            expect(reply.content).to.include("/daily-plan set time:18:45");
+            expect(reply.content).to.include("/daily-plan view");
+            expect(reply.content).to.include("/daily-plan clear");
+            expect(reply.content).to.include("up to five");
+            expect(reply.content).to.include("Pacific Time");
+            expect(reply.content).to.include("enable DMs");
+            expect(reply.content).to.include("not marked done");
+            expect(reply.content.length).to.be.at.most(2000);
         });
     });
 
