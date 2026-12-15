@@ -4,8 +4,6 @@ import ical from "node-ical";
 const TIME_ZONE = "America/Los_Angeles";
 const MAX_FILE_BYTES = 512 * 1024;
 const DISCORD_CDN_HOSTS = ["cdn.discordapp.com", "media.discordapp.net"];
-const CANVAS_CALENDAR_NAME = /\(Canvas\)\s*$/i;
-const CANVAS_EVENT_UID = /^event-(assignment|calendar-event)-/;
 const DAY_CODES = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 const DAY_NAMES = {
     MO: "Mon",
@@ -81,38 +79,12 @@ function getMeetingDays(event) {
     return [getWeekday(new Date(event.start))];
 }
 
-// A Canvas calendar export is also an .ics file, so it can be uploaded in the
-// Register.UW field. Without this check every timed Canvas event, such as an
-// assignment due date, would be listed as a class. Canvas names the calendar
-// "... Calendar (Canvas)" and gives events IDs like "event-assignment-123".
-function isCanvasCalendar(calendar) {
-    return Object.values(calendar).some(item =>
-        (item.type === "VCALENDAR" &&
-            CANVAS_CALENDAR_NAME.test(String(item["WR-CALNAME"] || ""))) ||
-        (item.type === "VEVENT" &&
-            CANVAS_EVENT_UID.test(String(item.uid || "")))
-    );
-}
-
-// "CSS 360 D", "CSS360 D", and "css 360d" are the same class.
-function getCourseKey(name) {
-    return name.toLowerCase().replace(/\s+/g, "");
-}
-
 export function parseClassSchedule(text) {
     if (typeof text !== "string" || !text.includes("BEGIN:VCALENDAR")) {
         throw new ScheduleError("That doesn't look like a valid .ics file.");
     }
 
     const calendar = ical.sync.parseICS(text);
-
-    if (isCanvasCalendar(calendar)) {
-        throw new ScheduleError(
-            "That looks like your Canvas calendar file. " +
-            "Please upload the class schedule .ics file from Register.UW instead."
-        );
-    }
-
     const courses = new Map();
 
     for (const event of Object.values(calendar)) {
@@ -122,7 +94,7 @@ export function parseClassSchedule(text) {
         const name = String(event.summary || "").replace(/\s+/g, " ").trim();
         if (!name) continue;
 
-        const key = getCourseKey(name);
+        const key = name.toLowerCase();
         const course = courses.get(key) || { name, meetings: [] };
 
         const meeting = {
