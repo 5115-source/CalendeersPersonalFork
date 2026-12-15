@@ -74,7 +74,7 @@ describe("Client Ready Event", function () {
             user: { username: "Calendeers" },
             guilds: { cache: new Map([["guild", {
                 name: "Test Guild",
-                commands: { create: async command => { registered.push(command); } }
+                commands: { set: async commands => { registered.push(...commands); } }
             }]]) },
             users: { cache: new Map() }
         };
@@ -88,7 +88,7 @@ describe("Client Ready Event", function () {
 
         expect(registered.map(command => command.name)).to.have.members([
             "help", "connect", "schedule", "classes", "disconnect",
-            "ping", "status", "privacy", "upcoming-assignments", "missing"
+            "ping", "status", "upcoming-assignments", "missing", "weekly-summary", "privacy"
         ]);
         expect(registered.find(command => command.name === "help").description)
             .to.include("commands");
@@ -117,7 +117,8 @@ describe("Calendeers Slash Command Smoke Tests", function () {
             expect(reply.content).to.include("Register.UW");
             for (const name of [
                 "help", "connect", "classes", "schedule",
-                "upcoming-assignments", "missing", "disconnect", "ping", "status", "privacy"
+                "upcoming-assignments", "missing", "weekly-summary",
+                "disconnect", "ping", "status", "privacy"
             ]) {
                 expect(reply.content).to.include(`/${name}`);
             }
@@ -372,6 +373,40 @@ describe("Calendeers Slash Command Smoke Tests", function () {
                 createCommandInteraction("missing", {
                     days: 30
                 });
+
+            await event.execute(interaction);
+
+            expect(interaction.getEditedReply())
+                .to.include("Please use `/connect` first");
+
+        });
+
+    });
+
+    // ==========================================
+    // WEEKLY SUMMARY
+    // ==========================================
+
+    describe("/weekly-summary", function () {
+
+        it("should defer its response privately", async function () {
+
+            const interaction =
+                createCommandInteraction("weekly-summary");
+
+            await event.execute(interaction);
+
+            expect(interaction.wasDeferred())
+                .to.equal(true);
+            expect(interaction.getDeferredOptions().flags)
+                .to.equal(MessageFlags.Ephemeral);
+
+        });
+
+        it("should request a calendar connection when none exists", async function () {
+
+            const interaction =
+                createCommandInteraction("weekly-summary");
 
             await event.execute(interaction);
 

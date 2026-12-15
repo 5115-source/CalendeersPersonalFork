@@ -244,6 +244,20 @@ describe("interaction routing and handlers", () => {
     expect(after.response).to.equal("🎉 No missing assignments in the past 7 days!");
   });
 
+  it("summarizes the week from flag times for the requesting user", async () => {
+    saveCalendar("user-one", feedURL);
+    markAssignmentsCompleted("user-one", ["event-assignment-late"], Date.now() - 86400000);
+
+    const request = interaction("command", "weekly-summary");
+    await event.execute(request);
+    expect(request.deferred.flags).to.equal(MessageFlags.Ephemeral);
+    expect(request.response.content).to.include("Marked done this week: 1");
+    expect(request.response.content).to.include("Late work");
+    expect(request.response.content).to.include("Future work");
+    expect(request.response.content).to.not.include("Class meeting");
+    expect(request.response.allowedMentions).to.deep.equal({ parse: [] });
+  });
+
   it("returns an ephemeral error when a direct menu handler cannot save", async () => {
     const select = interaction("menu", "missing_mark_done");
     select.values = null;
@@ -261,6 +275,7 @@ describe("interaction routing and handlers", () => {
       ["schedule", {}, "Unable to load your Canvas calendar. Please check your feed connection."],
       ["upcoming-assignments", { "number-of-days": 7 }, "Unable to retrieve your upcoming assignments. Please check your Canvas connection."],
       ["missing", {}, "Unable to check your missing assignments. Please check your Canvas connection."],
+      ["weekly-summary", {}, "Unable to build your weekly summary. Please check your Canvas connection."],
       ["classes", {}, "Unable to load your class schedule. Please try `/connect` again."]
     ]) {
       const request = interaction("command", command, options);

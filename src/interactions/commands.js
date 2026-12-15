@@ -4,14 +4,15 @@ import {
 } from "discord.js";
 import {
   getCalendar, removeCalendar, getSchedule, removeSchedule,
-  getCompletedAssignments, removeCompletedAssignments
+  getCompletedAssignments, getCompletedAssignmentTimes, removeCompletedAssignments
 } from "../services/calendarStore.js";
 import {
-  getUpcomingEvents, getMissingAssignments, CanvasFeedError
+  getUpcomingEvents, getMissingAssignments, getWeeklySummary, CanvasFeedError
 } from "../services/canvasFeed.js";
 import { formatClassSchedule } from "../services/classSchedule.js";
 import {
-  safeText, formatUpcomingEvents, formatMissingAssignments, buildMarkDoneMenu
+  safeText, formatUpcomingEvents, formatMissingAssignments, formatWeeklySummary,
+  buildMarkDoneMenu
 } from "./formatters.js";
 
 function canvasErrorMessage(error, fallback) {
@@ -31,6 +32,7 @@ export async function handleHelp(interaction) {
       "• `/schedule` — View upcoming Canvas calendar events, including assignments.",
       "• `/upcoming-assignments number-of-days:<1-30> [course:<name>]` — View assignments and quizzes due in the next 1-30 days; optionally filter by course.",
       "• `/missing [days:<1-120>]` — View past-due Canvas assignments (14 days by default). Use the menu to mark submitted assignments as done; the feed cannot verify submission status.",
+      "• `/weekly-summary` — Reflect on your week: assignments you marked done this past week, ones still unsubmitted, and what's due in the upcoming week.",
       "• `/disconnect` — Remove your linked calendars and saved completion marks.",
       "• `/ping` — Check whether Calendeers is online.",
       "• `/status` — Check your calendar connection status.",
@@ -219,6 +221,36 @@ export async function handleMissing(interaction) {
     console.error("Failed to load missing assignments:", error);
     await interaction.editReply(
       canvasErrorMessage(error, "Unable to check your missing assignments. Please check your Canvas connection.")
+    );
+  }
+}
+
+export async function handleWeeklySummary(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  try {
+    const url = getCalendar(interaction.user.id);
+
+    if (!url) {
+      await interaction.editReply(
+        "Please use `/connect` first."
+      );
+      return;
+    }
+
+    const summary = await getWeeklySummary(url, {
+      completedTimes: getCompletedAssignmentTimes(interaction.user.id)
+    });
+
+    await interaction.editReply({
+      content: formatWeeklySummary(summary),
+      allowedMentions: { parse: [] }
+    });
+
+  } catch (error) {
+    console.error("Failed to load weekly summary:", error);
+    await interaction.editReply(
+      canvasErrorMessage(error, "Unable to build your weekly summary. Please check your Canvas connection.")
     );
   }
 }

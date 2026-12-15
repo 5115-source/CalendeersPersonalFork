@@ -116,12 +116,16 @@ const event = {
               }
           ]
         },
+        {
+          name: "weekly-summary",
+          description: "Reflect on your past week and preview your upcoming week of assignments"
+        },
 
       ];
 
-      for (const command of commands) {
-        await guild.commands.create(command);
-      }
+      // set() replaces the guild's full command list, removing any
+      // stale commands left over from older versions of the bot.
+      await guild.commands.set(commands);
 
       console.log(`Registered ${commands.map(command => `/${command.name}`).join(", ")} in ${guild.name}`);
     }
