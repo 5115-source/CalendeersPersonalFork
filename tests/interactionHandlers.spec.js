@@ -179,6 +179,21 @@ describe("interaction routing and handlers", () => {
     expect(getSchedule("user-one")).to.equal(null);
   });
 
+  it("rejects a Canvas calendar file in the schedule field without saving either calendar", async () => {
+    axios.get = async url => {
+      requests.push(url);
+      if (url === feedURL || url === attachment.url) return { data: canvasCalendar() };
+      throw new Error("Unexpected request");
+    };
+    const request = interaction("modal", "connect_calendar");
+    await event.execute(request);
+    expect(request.deferred.flags).to.equal(MessageFlags.Ephemeral);
+    expect(request.response).to.match(/^❌ That looks like your Canvas calendar file\./);
+    expect(requests).to.deep.equal([feedURL, attachment.url]);
+    expect(getCalendar("user-one")).to.equal(null);
+    expect(getSchedule("user-one")).to.equal(null);
+  });
+
   it("preserves Canvas connection errors without downloading or saving the schedule", async () => {
     axios.get = async () => { throw new Error("offline"); };
     const request = interaction("modal", "connect_calendar");
