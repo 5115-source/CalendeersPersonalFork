@@ -20,13 +20,12 @@ function canvasErrorMessage(error, fallback) {
   return error instanceof CanvasFeedError ? error.message : fallback;
 }
 
-export const helpText = [
+const helpText = [
       "**Calendeers Help**",
       "Start with `/connect`: enter your Canvas Calendar Feed URL and upload your Register.UW class schedule `.ics` file.",
       "",
       "**Commands**",
       "• `/help` — Show this guide.",
-      "• `!help` — Show this guide in the channel.",
       "• `/connect` — Link or replace your Canvas feed and Register.UW class schedule.",
       "• `/classes` — View your classes, meeting days, times, and locations.",
       "• `/schedule` — View upcoming Canvas calendar events, including assignments.",

@@ -36,7 +36,6 @@ To prevent duplicate DMs after a restart, delivery is recorded as attempted befo
 
 - `/ping` checks whether Calendeers is online.
 - `/help` explains all commands and how to get started.
-- `!help` also shows the command guide.
 - `/status` privately shows your calendar connection status.
 - `/privacy` explains how user data is stored, used, and removed.
 
