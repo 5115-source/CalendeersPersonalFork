@@ -99,6 +99,16 @@ const event = {
                   type: 3, //Discord option type 3 represents a string
                   required: false,
                   max_length: 100
+              },
+              {
+                  name: "output-format",
+                  description: "Show assignments by class or in due-date order",
+                  type: 3,
+                  required: false,
+                  choices: [
+                      { name: "Soonest due first", value: "due-date" },
+                      { name: "Separated by class", value: "by-class" }
+                  ]
               }
           ]
         },
