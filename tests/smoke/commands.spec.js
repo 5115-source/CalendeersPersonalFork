@@ -1,5 +1,8 @@
 import { expect } from "chai";
 import { MessageFlags } from "discord.js";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import readyEvent from "../../src/events/ready.js";
 import event from "../../src/events/interactionCreate.js";
 import {
@@ -79,16 +82,25 @@ describe("Client Ready Event", function () {
             users: { cache: new Map() }
         };
         const originalSetTimeout = globalThis.setTimeout;
+        const originalSetInterval = globalThis.setInterval;
+        const previousDataDir = process.env.CALENDAR_DATA_DIR;
+        const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "calendeers-ready-"));
+        process.env.CALENDAR_DATA_DIR = dataDir;
         globalThis.setTimeout = () => 0;
+        globalThis.setInterval = () => 0;
         try {
             await readyEvent.execute(client);
         } finally {
             globalThis.setTimeout = originalSetTimeout;
+            globalThis.setInterval = originalSetInterval;
+            if (previousDataDir === undefined) delete process.env.CALENDAR_DATA_DIR;
+            else process.env.CALENDAR_DATA_DIR = previousDataDir;
+            fs.rmSync(dataDir, { recursive: true, force: true });
         }
 
         expect(registered.map(command => command.name)).to.have.members([
             "help", "connect", "schedule", "classes", "disconnect",
-            "ping", "status", "upcoming-assignments", "missing", "weekly-summary", "privacy"
+            "ping", "status", "upcoming-assignments", "missing", "weekly-summary", "privacy", "daily-plan"
         ]);
         expect(registered.find(command => command.name === "help").description)
             .to.include("commands");
@@ -115,10 +127,11 @@ describe("Calendeers Slash Command Smoke Tests", function () {
             expect(reply.flags).to.equal(MessageFlags.Ephemeral);
             expect(reply.content).to.include("Canvas Calendar Feed URL");
             expect(reply.content).to.include("Register.UW");
+            expect(reply.content).to.not.include("!help");
             for (const name of [
                 "help", "connect", "classes", "schedule",
                 "upcoming-assignments", "missing", "weekly-summary",
-                "disconnect", "ping", "status", "privacy"
+                "disconnect", "ping", "status", "privacy", "daily-plan"
             ]) {
                 expect(reply.content).to.include(`/${name}`);
             }
@@ -127,6 +140,14 @@ describe("Calendeers Slash Command Smoke Tests", function () {
             expect(reply.content).to.include("14 days");
             expect(reply.content).to.include("mark submitted assignments as done");
             expect(reply.content).to.include("daily assignment reminders");
+            expect(reply.content).to.include("/daily-plan set time:18:45");
+            expect(reply.content).to.include("/daily-plan view");
+            expect(reply.content).to.include("/daily-plan clear");
+            expect(reply.content).to.include("up to five");
+            expect(reply.content).to.include("Pacific Time");
+            expect(reply.content).to.include("enable DMs");
+            expect(reply.content).to.include("not marked done");
+            expect(reply.content.length).to.be.at.most(2000);
         });
     });
 

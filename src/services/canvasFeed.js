@@ -116,6 +116,7 @@ export async function getUpcomingEvents(
       numberOfDays = 14,
       now = new Date(),
       course = null,
+      completedIds = null,
     } = {}
 ) {
     const calendar = await fetchMissingAssignmentsCalendar(feedURL);
@@ -130,16 +131,19 @@ export async function getUpcomingEvents(
     const tomorrowDateKey = tomorrowOnly ? getTomorrowDateKey(now) : null;
     const courseFilter = course ? normalizeCourse(course) : null;
     const upcoming = [];
+    const completed = completedIds === null ? null : new Set(completedIds);
 
     for (const event of Object.values(calendar)) {
         if (event.type !== "VEVENT" || !event.start) continue;
 
+        const uid = String(event.uid || "");
         const isAssignment = isAssignmentEvent(event);
         if ((assignmentsOnly && !isAssignment) ||
             (excludeAssignments && isAssignment)) continue;
+        if (assignmentsOnly && completed && (!uid || completed.has(uid))) continue;
 
         const occurrences = event.rrule ? ical.expandRecurringEvent(event, {
-            from: now,
+            from: assignmentsOnly && completed ? new Date(now.getTime() - 86400000) : now,
             to: end
         }) : [event];
 
@@ -147,9 +151,11 @@ export async function getUpcomingEvents(
             const start = occurrence.start || event.start;
             const timestamp = new Date(start).getTime();
 
-            if (timestamp < now.getTime() || timestamp > end.getTime()) continue;
-
             const allDay = Boolean(occurrence.isFullDay || start.dateOnly);
+            const isTodayAllDay = assignmentsOnly && completed && allDay &&
+                getDateKey(new Date(timestamp), "UTC") ===
+                getDateKey(now, "America/Los_Angeles");
+            if ((!isTodayAllDay && timestamp < now.getTime()) || timestamp > end.getTime()) continue;
             if (
                 tomorrowOnly &&
                 getDateKey(
@@ -168,14 +174,17 @@ export async function getUpcomingEvents(
                 continue;
             }
 
-            upcoming.push({
-                title: stripCourseName(summary) || "Untitled event",
+            const item = {
+                title: stripCourseName(assignmentsOnly && completed
+                    ? summary.replace(/^assignment\s*:\s*/i, "") : summary) || "Untitled event",
                 type: isAssignment ? "assignment" : "event",
                 courseName,
                 location: occurrence.location || event.location || "",
                 start: timestamp,
                 allDay
-            });
+            };
+            if (assignmentsOnly && completed) item.id = uid;
+            upcoming.push(item);
         }
     }
 

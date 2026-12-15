@@ -45,7 +45,19 @@
   },
   "overrides": {
     "mocha": {
-      "yargs": "17.7.3"
+      "yargs": "17.7.3",
+      "glob": "^14.0.9",
+      "serialize-javascript": "^7.1.5"
+    },
+    "nodemon": {
+      "minimatch": "^11.0.13"
+    },
+    "test-exclude": {
+      "glob": "^14.0.9",
+      "minimatch": "^11.0.13"
     }
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }
